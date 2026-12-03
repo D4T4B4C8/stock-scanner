@@ -249,6 +249,7 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
  <button class="big" onclick="go('create')"><small>// 04 · REGISTRY</small><b>4. Create ID</b><em>Register a new artifact</em></button>
  <button class="big" onclick="go('left')"><small>// 05 · TRACKER</small><b>5. Left Over IDs</b><em>See which IDs are not created yet</em></button>
  <button class="big" onclick="go('gallery')"><small>// 06 · MEDIA</small><b>6. Image Gallery</b><em>Download list images as ZIP</em></button>
+ <button class="big" style="grid-column:1/-1" onclick="go('checker')"><small>// 07 · VERIFY</small><b>7. Barcode Checker</b><em>Scan any barcode to check if it exists</em></button>
 </div>
 
 <div id="create" class="hide"><button class="back" onclick="go('home')">← Home</button>
@@ -346,11 +347,16 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
   <div id="sAll"></div></div></div>
 
 <div id="purchase" class="hide"><button class="back" onclick="stopScan();go('home')">← Home</button>
- <div class="panel"><h2>Purchase (+1)</h2><div class="scanwin"><div id="reader-purchase"></div></div>
+ <div class="panel"><h2>Purchase (+1)</h2><button class="b" id="camBtn-purchase" onclick="startScan('purchase')">📷 Start Camera</button><div class="scanwin"><div id="reader-purchase"></div></div>
     <div id="pOut"></div><div id="pEdit"></div><h3>Purchase table</h3><div id="pTab"></div></div></div>
 
+<div id="checker" class="hide"><button class="back" onclick="stopScan();go('home')">← Home</button>
+ <div class="panel"><h2>Barcode Checker</h2>
+  <div class="scanwin"><div id="reader-checker"></div></div>
+  <div id="kOut"><div class="msg">Point the camera at a barcode. The camera stays on, so you can keep scanning.</div></div></div></div>
+
 <div id="sale" class="hide"><button class="back" onclick="stopScan();go('home')">← Home</button>
- <div class="panel"><h2>Sale (−1)</h2><div class="scanwin"><div id="reader-sale"></div></div>
+ <div class="panel"><h2>Sale (−1)</h2><button class="b" id="camBtn-sale" onclick="startScan('sale')">📷 Start Camera</button><div class="scanwin"><div id="reader-sale"></div></div>
     <div id="saOut"></div><div id="saEdit"></div><h3>Sale table</h3><div id="saTab"></div></div></div>
 </div>
 
@@ -371,7 +377,7 @@ async function refresh(){
 async function go(p,fromPop){
   if(!fromPop){try{history.pushState({p},'','#'+p)}catch(e){}}
   stopScan();
-  ['home','create','stock','purchase','sale','left','gallery'].forEach(x=>$(x).classList.toggle('hide',x!==p));
+  ['home','create','stock','purchase','sale','left','gallery','checker'].forEach(x=>$(x).classList.toggle('hide',x!==p));
   $('home').style.display=p==='home'?'grid':'none';
   if(p==='home')return;
   await refresh();
@@ -379,14 +385,15 @@ async function go(p,fromPop){
   if(p==='create'){ppApply();bulkInit()}
   if(p==='left'){await leftLoad();leftTab('new')}
   if(p==='gallery')galleryLoad();
+  if(p==='checker'){$('kOut').innerHTML='<div class="msg">Point the camera at a barcode. The camera stays on, so you can keep scanning.</div>';chkLast='';startChecker()}
   if(p==='stock')renderAll();
-  if(p==='purchase'||p==='sale'){renderTab(p);startScan(p)}
+  if(p==='purchase'||p==='sale'){renderTab(p);camBtnShow(p,true)}
 }
 /* browser back arrow / swipe-back navigation */
 try{history.replaceState({p:'home'},'','#home')}catch(e){}
 window.addEventListener('popstate',e=>{
   const p=(e.state&&e.state.p)||(location.hash||'#home').slice(1);
-  go(['home','create','stock','purchase','sale','left','gallery'].includes(p)?p:'home',true);
+  go(['home','create','stock','purchase','sale','left','gallery','checker'].includes(p)?p:'home',true);
 });
 /* remember last image folder (browsers that support the File System Access API) */
 document.addEventListener('click',async e=>{
@@ -845,7 +852,7 @@ function renderAll(){
   box.innerHTML='<div class="ltabs">'+cats.map(c=>`<button class="b${c.key===stockCat?' on':''}" data-k="${esc(c.key)}" onclick="stockPick(this.dataset.k)">${esc(c.label)} (${c.items.length})</button>`).join('')+'</div>'+
     (cur?stockTable(cur.items,'No items in '+cur.label+' yet.'):'<div class="msg">Tap '+cats.map(c=>esc(c.label)).join(', ')+' to see its items.</div>');
 }
-let busy=false,scanLock=false,holdCode='',holdT=0;const seen={},COOL=30000;
+let busy=false,scanLock=false,holdCode='',holdT=0;const seen={},COOL=5000;
 async function move(type,raw){
   const id=String(raw).trim();if(!id)return false;
   const out=type==='purchase'?'pOut':'saOut';
@@ -883,7 +890,7 @@ function editItem(id){
    <label>NAME</label><input id="eName" value="${esc(it.name)}">
    <label>P-PRICE</label><input id="ePrice" type="number" value="${esc(it.price)}">
    <label>NEW IMAGE (optional)</label><input id="eFile" type="file" accept="image/*">
-   <label>QNTY (changes via purchase / sale)</label><input value="${esc(it.qty)}" readonly>
+   <label>QNTY</label><input id="eQty" type="number" inputmode="numeric" min="0" step="1" value="${esc(it.qty)}">
    <button class="b" onclick="saveItem('${esc(id)}')">Save</button><button class="b" onclick="$('sEdit').innerHTML=''">Cancel</button>
    <div id="eMsg"></div></div>`;
   $('sEdit').scrollIntoView({behavior:'smooth',block:'center'});
@@ -891,10 +898,16 @@ function editItem(id){
 async function saveItem(id){
   const it=S.items[id],name=$('eName').value.trim(),price=$('ePrice').value.trim();
   if(!name||!price)return $('eMsg').innerHTML='<div class="msg">Name and Price are required.</div>';
+  const qRaw=$('eQty').value.trim(),qty=Number(qRaw);
+  if(qRaw===''||!Number.isInteger(qty)||qty<0)return $('eMsg').innerHTML='<div class="msg">Quantity must be a whole number (0 or more).</div>';
   const f=$('eFile').files[0];let image='';if(f)image=await fileToData(f);
   $('eMsg').innerHTML='<div class="msg">Saving…</div>';
   try{
-    S=(await api({action:'create',id,name,price,link:it.link||'',image})).state;
+    S=(await api({action:'create',id,name,price,link:it.link||'',image,qty})).state;
+    if(Number((S.items[id]||{}).qty)!==qty){
+      /* server ignored qty on 'create' - fall back to a dedicated action */
+      S=(await api({action:'set_qty',id,qty})).state;
+    }
     $('sEdit').innerHTML='';renderAll();
     if($('sOut').innerHTML&&$('sId').value.trim()===id)showStock();
   }catch(e){$('eMsg').innerHTML='<div class="msg">Could not save: '+esc(e.message)+'</div>'}
@@ -938,10 +951,15 @@ function hardShake(){
   buzz();
 }
 function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.frequency.value=1000;o.connect(c.destination);o.start();setTimeout(()=>{o.stop();c.close()},120)}catch(e){}}
+function camBtnShow(type,on){
+  const b=$('camBtn-'+type);if(b)b.style.display=on?'':'none';
+}
 function startScan(type){
   if(!window.Html5Qrcode)return;
-  scanLock=false;holdCode='';holdT=0;
+  if(scanner)stopScan();
+  scanLock=false;
   const id='reader-'+type,win=$(id).parentElement;$(id).innerHTML='';win.classList.remove('err');win.classList.add('on');
+  camBtnShow(type,false);
   scanner=new Html5Qrcode(id,{formatsToSupport:[Html5QrcodeSupportedFormats.CODE_128],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
   const sc=scanner;
   sc.start({facingMode:'environment'},{
@@ -950,36 +968,70 @@ function startScan(type){
     videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}
   },async txt=>{
     if(scanLock||scanner!==sc)return;
+    scanLock=true;
     const n=Date.now(),k=type+':'+txt;
-    /* same barcode still held in front of camera after a scan: ignore silently */
-    if(holdCode===k){if(n-holdT<1500){holdT=n;return}holdCode=''}
     const w=COOL-(n-(seen[k]||0));
+    /* every scan stops the camera - user taps Start Camera again for the next one */
+    stopScan();camBtnShow(type,true);
+    const o=$(type==='purchase'?'pOut':'saOut');
     if(w>0){
+      /* same barcode scanned again within 5 sec */
       hardShake();
-      const o=$(type==='purchase'?'pOut':'saOut');
-      if(!o.querySelector('.wait'))o.insertAdjacentHTML('afterbegin','<div class="msg wait">Already scanned. Wait '+Math.ceil(w/1000)+' sec to scan this barcode again.</div>');
-      setTimeout(()=>o.querySelectorAll('.wait').forEach(e=>e.remove()),1500);
-      scanLock=true;setTimeout(()=>{scanLock=false},900);
+      o.innerHTML='<div class="msg wait">Already scanned. Wait '+Math.ceil(w/1000)+' sec to scan this barcode again.</div>';
       return;
     }
-    /* fresh scan: stop camera, count, show card, resume after 1 sec */
-    scanLock=true;
-    try{sc.pause(true)}catch(e){}
     beep();
     const ok=await move(type,txt);
-    if(ok){seen[k]=Date.now();holdCode=k;holdT=Date.now()}
-    setTimeout(()=>{
-      if(scanner===sc){try{sc.resume()}catch(e){}}
-      scanLock=false;
-    },1000);
+    if(ok)seen[k]=Date.now();
   }).then(()=>{
     try{sc.applyVideoConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{})}catch(e){}
   })
-  .catch(()=>{win.classList.add('err');$(id).innerHTML='<div class="msg">Camera unavailable. Allow camera access and reload.</div>'});
+  .catch(()=>{win.classList.add('err');$(id).innerHTML='<div class="msg">Camera unavailable. Allow camera access and reload.</div>';if(scanner===sc)scanner=null;camBtnShow(type,true)});
 }
 function stopScan(){
   document.querySelectorAll('.scanwin').forEach(w=>w.classList.remove('on','err'));
   if(scanner){const s=scanner;scanner=null;s.stop().then(()=>s.clear()).catch(()=>{})}
 }
+/* ===== Barcode Checker: camera always on, no start/stop buttons ===== */
+let chkLast='',chkT=0,chkBusy=false;
+function startChecker(){
+  if(!window.Html5Qrcode)return;
+  if(scanner)stopScan();
+  const id='reader-checker',win=$(id).parentElement;
+  $(id).innerHTML='';win.classList.remove('err');win.classList.add('on');
+  scanner=new Html5Qrcode(id,{formatsToSupport:[Html5QrcodeSupportedFormats.CODE_128],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
+  const sc=scanner;
+  sc.start({facingMode:'environment'},{
+    fps:30,disableFlip:true,
+    qrbox:(w,h)=>({width:Math.floor(w*0.92),height:Math.floor(Math.min(h*0.7,200))}),
+    videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}
+  },async txt=>{
+    if(scanner!==sc||chkBusy)return;
+    const code=String(txt).trim(),n=Date.now();
+    /* same barcode still in front of the camera: do not repeat */
+    if(code===chkLast&&n-chkT<2500){chkT=n;return}
+    chkBusy=true;chkLast=code;chkT=n;
+    try{
+      beep();
+      await refresh();
+      if(scanner!==sc)return;
+      const it=S.items[code],out=$('kOut');
+      if(it){out.innerHTML=cardHTML(it);try{drawBars(out)}catch(e){}}
+      else{
+        try{navigator.vibrate&&navigator.vibrate([150,60,150])}catch(e){}
+        out.innerHTML=`<div class="card"><div class="id">ID: ${esc(code)}</div>
+  <div class="mid"><div class="info" style="width:100%;text-align:center"><span style="font-size:2.8rem;font-weight:700;letter-spacing:.08em">${esc(code)}</span><br>NOT CREATED YET</div></div></div>`;
+      }
+    }finally{chkBusy=false;chkT=Date.now()}
+  }).then(()=>{
+    try{sc.applyVideoConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{})}catch(e){}
+  }).catch(()=>{win.classList.add('err');$(id).innerHTML='<div class="msg">Camera unavailable. Allow camera access and reload.</div>';if(scanner===sc)scanner=null});
+}
+/* if the phone pauses the camera (screen off / app switch), turn it back on automatically */
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  const c=$('checker');
+  if(c&&!c.classList.contains('hide')&&!scanner)startChecker();
+});
 go('home');
 </script></body></html>
