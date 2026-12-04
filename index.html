@@ -330,7 +330,7 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
 
 <div id="gallery" class="hide"><button class="back" onclick="go('home')">← Home</button>
  <div class="panel"><h2>Image Gallery</h2>
-  <div style="font-size:.9rem;opacity:.85">Tap a list to download all its images as a ZIP file.</div>
+  <div style="font-size:.9rem;opacity:.85">Tap AD, POLKI, KUNDAN or OTHERS to download all its images as a ZIP file.</div>
   <div id="gList" class="glist"></div>
   <div id="gOut"></div>
  </div></div>
@@ -750,30 +750,22 @@ function fullName(id,name){
   return re.test(nm)?nm:(c+' '+nm).trim();
 }
 
-/* ===== IMAGE GALLERY (lists with the same name are joined; one ZIP per name) ===== */
+/* ===== IMAGE GALLERY (grouped by the first word of the item's name: ad / polki / kundan, rest = OTHERS; one ZIP per group) ===== */
 let GG=[],galBusy=false;
-function galGroups(){
-  const m=new Map();
-  LL.forEach(l=>{
-    const k=String(l.name).trim().toLowerCase();
-    if(!m.has(k))m.set(k,{name:String(l.name).trim(),ranges:[]});
-    m.get(k).ranges.push([l.start,l.end]);
-  });
-  m.forEach(g=>g.ranges.sort((x,y)=>x[0]-y[0]));
-  return [...m.values()];
+const GAL_CATS=[['ad','AD'],['polki','POLKI'],['kundan','KUNDAN'],['__other','OTHERS']];
+function nameCat(it){
+  const m=String(it&&it.name!=null?it.name:'').trim().toLowerCase().match(/^(ad|polki|kundan)(?![a-z0-9])/);
+  return m?m[1]:'__other';
 }
+function galGroups(){return GAL_CATS.map(([key,name])=>({key,name}))}
 function galItems(g){
-  const seen=new Map();
-  g.ranges.forEach(([a,b])=>{for(let n=a;n<=b;n++){const it=S.items[String(n)];if(it&&it.link)seen.set(it.id,it)}});
-  return [...seen.values()];
+  return Object.values(S.items).filter(it=>it&&it.link&&nameCat(it)===g.key).sort((x,y)=>(Number(x.id)||0)-(Number(y.id)||0));
 }
 async function galleryLoad(){
   const box=$('gList');$('gOut').innerHTML='';box.innerHTML='<div class="msg">Loading…</div>';
-  const ok=await leftLoad();
+  try{await refresh()}catch(e){}
   GG=galGroups();
-  if(!GG.length){box.innerHTML='<div class="msg">No lists yet. Create one in <b>Left Over IDs</b> first.</div>';return}
-  box.innerHTML=(ok?'':'<div class="msg">⚠ Server not reachable — showing lists saved on this device only.</div>')+
-   GG.map((g,i)=>`<div class="lcard" onclick="galDownload(${i})"><div><b>${esc(g.name)}</b><br>${g.ranges.map(r=>r[0]+' – '+r[1]).join(', ')} · <b>${galItems(g).length}</b> image(s)</div><div><button class="b" onclick="event.stopPropagation();galDownload(${i})">⬇ ZIP</button></div></div>`).join('');
+  box.innerHTML=GG.map((g,i)=>`<div class="lcard" onclick="galDownload(${i})"><div><b>${esc(g.name)}</b> · <b>${galItems(g).length}</b> images</div><div><button class="b" onclick="event.stopPropagation();galDownload(${i})">⬇ ZIP</button></div></div>`).join('');
 }
 async function galDownload(i){
   const out=$('gOut'),g=GG[i];if(!g||galBusy)return;
