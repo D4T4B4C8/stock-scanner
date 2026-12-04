@@ -647,7 +647,11 @@ async function lapi(body){
 }
 const DEFAULT_LISTS=[['ad',101,499],['polki',500,799],['kundan',800,1499],['ad',1500,1600]];
 function applyDefaults(){
-  if(!LL.length)LL=DEFAULT_LISTS.map((l,i)=>({id:-(i+1),name:l[0],start:l[1],end:l[2],virtual:true}));
+  /* always make sure the standard lists exist (as virtual ones), even if only some lists were saved */
+  DEFAULT_LISTS.forEach((l,i)=>{
+    const has=LL.some(x=>String(x.name).trim().toLowerCase()===l[0]&&Number(x.start)===l[1]&&Number(x.end)===l[2]);
+    if(!has)LL.push({id:-(i+1),name:l[0],start:l[1],end:l[2],virtual:true});
+  });
 }
 async function leftLoad(){
   const local=leftLocal();
@@ -829,7 +833,7 @@ function inGroup(g,id){
 }
 function stockTable(items,none){
   return items.length?'<table><tr><th>S.No</th><th>ID</th><th>Name</th><th>Price</th><th>Qty</th><th></th></tr>'+
-   items.map((i,n)=>`<tr class="logrow" data-id="${esc(i.id)}" onclick="showStockCard(this)"><td>${n+1}</td><td>${esc(i.id)}</td><td>${esc(fullName(i.id,i.name))}</td><td>${esc(i.price)}</td><td>${i.qty}</td><td><button class="ed" data-id="${esc(i.id)}" onclick="event.stopPropagation();editItem(this.dataset.id)">✏ Edit</button><button class="del" data-id="${esc(i.id)}" onclick="event.stopPropagation();delItem(this.dataset.id)">🗑 Delete</button></td></tr>`).join('')+'</table>':'<div class="msg">'+none+'</div>';
+   items.map((i,n)=>`<tr class="logrow" data-id="${esc(i.id)}" onclick="showStockCard(this)"><td>${n+1}</td><td>${esc(i.id)}</td><td>${esc(i.name)}</td><td>${esc(i.price)}</td><td>${i.qty}</td><td><button class="ed" data-id="${esc(i.id)}" onclick="event.stopPropagation();editItem(this.dataset.id)">✏ Edit</button><button class="del" data-id="${esc(i.id)}" onclick="event.stopPropagation();delItem(this.dataset.id)">🗑 Delete</button></td></tr>`).join('')+'</table>':'<div class="msg">'+none+'</div>';
 }
 function stockPick(k){stockCat=k;renderAll()}
 function renderAll(){
@@ -841,11 +845,12 @@ function renderAll(){
     box.innerHTML=stockTable(items,all.length?'No items with this quantity.':'No items yet.');
     return;
   }
-  /* "All": show one button per list name, table appears after choosing one */
-  const groups=galGroups();
-  const cats=groups.map(g=>({key:g.name.toLowerCase(),label:g.name.toUpperCase(),items:all.filter(i=>inGroup(g,i.id))}));
-  const other=all.filter(i=>!groups.some(g=>inGroup(g,i.id)));
-  if(other.length)cats.push({key:'__other',label:'OTHER',items:other});
+  /* "All": group by the first word written in the item's name: ad / polki / kundan, everything else goes to OTHERS */
+  const CATS=['ad','polki','kundan'];
+  const catOfName=i=>{const m=String(i.name==null?'':i.name).trim().toLowerCase().match(/^(ad|polki|kundan)(?![a-z0-9])/);return m?m[1]:'__other'};
+  const cats=CATS.map(k=>({key:k,label:k.toUpperCase(),items:all.filter(i=>catOfName(i)===k)}));
+  const other=all.filter(i=>catOfName(i)==='__other');
+  cats.push({key:'__other',label:'OTHERS',items:other});
   if(!cats.length){box.innerHTML=stockTable(all,'No items yet.');return}
   if(!cats.some(c=>c.key===stockCat))stockCat='';
   const cur=cats.find(c=>c.key===stockCat);
