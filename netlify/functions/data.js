@@ -1,7 +1,7 @@
 // Shared backend for the jewellery inventory app (Netlify Blobs).
 // GET  /.netlify/functions/data           -> { items, purchase, sale }
 // GET  /.netlify/functions/data?img=101   -> the uploaded image of item 101
-// POST /.netlify/functions/data           -> { action: 'create' | 'move', ... }
+// POST /.netlify/functions/data           -> { action: 'create' | 'move' | 'set_qty' | 'delete_item' | 'delete_log', ... }
 import { getStore } from '@netlify/blobs';
 
 const json = (o, s = 200) =>
@@ -63,6 +63,17 @@ export default async (req) => {
         if (type === 'sale' && it.qty <= 0) return json({ ok: false, error: `ID ${id} is out of stock` }, 409);
         it.qty += type === 'purchase' ? 1 : -1;
         state[type].unshift({ id, name: it.name, price: it.price, qty: type === 'purchase' ? 1 : -1, date: new Date().toISOString() });
+        await store.setJSON('state', state);
+        return json({ ok: true, state, item: it });
+      }
+
+      if (b.action === 'set_qty') {
+        const id = String(b.id || '').trim();
+        const qty = Number(b.qty);
+        const it = state.items[id];
+        if (!it) return json({ ok: false, error: `ID ${id} not found` }, 404);
+        if (!Number.isInteger(qty) || qty < 0) return json({ ok: false, error: 'Quantity must be a whole number (0 or more)' }, 400);
+        it.qty = qty;
         await store.setJSON('state', state);
         return json({ ok: true, state, item: it });
       }
