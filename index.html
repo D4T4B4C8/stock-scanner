@@ -816,7 +816,10 @@ async function showStock(){
   await refresh();
   const it=S.items[$('sId').value.trim()];
   if(!it){$('sOut').innerHTML='<div class="msg">ID not found.</div>';return}
-  $('sOut').innerHTML=cardHTML(it);drawBars($('sOut'));
+  $('sOut').innerHTML=stockCardHTML(it);drawBars($('sOut'));
+}
+function stockCardHTML(it){
+  return cardHTML(it)+`<div style="margin-top:10px"><button class="b" data-id="${esc(it.id)}" onclick="editItem(this.dataset.id)">✏ Edit this item</button></div>`;
 }
 let stockCat='';
 function inGroup(g,id){
@@ -871,7 +874,7 @@ function showStockCard(row){
   document.querySelectorAll('#sAll tr.logrow').forEach(r=>r.classList.toggle('sel',r===row));
   $('sId').value=id;
   if(!it){out.innerHTML='<div class="msg">Item '+esc(id)+' no longer exists.</div>';return}
-  out.innerHTML=cardHTML(it);drawBars(out);
+  out.innerHTML=stockCardHTML(it);drawBars(out);
   out.scrollIntoView({behavior:'smooth',block:'center'});
 }
 function showLogCard(type,row){
@@ -884,6 +887,7 @@ function showLogCard(type,row){
 function editItem(id){
   const it=S.items[id];if(!it)return;
   $('sEdit').innerHTML=`<div class="editbox"><h3>Edit item ${esc(id)}</h3>
+   <label>ORDER ID</label><input id="eId" value="${esc(id)}">
    <label>NAME</label><input id="eName" value="${esc(it.name)}">
    <label>P-PRICE</label><input id="ePrice" type="number" value="${esc(it.price)}">
    <label>NEW IMAGE (optional)</label><input id="eFile" type="file" accept="image/*">
@@ -892,22 +896,38 @@ function editItem(id){
    <div id="eMsg"></div></div>`;
   $('sEdit').scrollIntoView({behavior:'smooth',block:'center'});
 }
-async function saveItem(id){
-  const it=S.items[id],name=$('eName').value.trim(),price=$('ePrice').value.trim();
+async function saveItem(oldId){
+  const it=S.items[oldId],name=$('eName').value.trim(),price=$('ePrice').value.trim();
+  const newId=$('eId').value.trim();
+  if(!newId)return $('eMsg').innerHTML='<div class="msg">Order ID is required.</div>';
   if(!name||!price)return $('eMsg').innerHTML='<div class="msg">Name and Price are required.</div>';
+  if(newId!==oldId&&S.items[newId])return $('eMsg').innerHTML='<div class="msg">ID '+esc(newId)+' already exists. Choose another ID.</div>';
   const qRaw=$('eQty').value.trim(),qty=Number(qRaw);
   if(qRaw===''||!Number.isInteger(qty)||qty<0)return $('eMsg').innerHTML='<div class="msg">Quantity must be a whole number (0 or more).</div>';
   const f=$('eFile').files[0];let image='';if(f)image=await fileToData(f);
   $('eMsg').innerHTML='<div class="msg">Saving…</div>';
+  let id=oldId;
   try{
-    S=(await api({action:'create',id,name,price,link:it.link||'',image,qty})).state;
+    if(newId!==oldId){
+      /* move the item (image, purchase/sale history) to the new ID on the server */
+      S=(await api({action:'rename_id',id:oldId,newId})).state;id=newId;
+    }
+    const cur=S.items[id]||it;
+    S=(await api({action:'create',id,name,price,link:cur.link||'',image,qty})).state;
     if(Number((S.items[id]||{}).qty)!==qty){
       /* server ignored qty on 'create' - fall back to a dedicated action */
       S=(await api({action:'set_qty',id,qty})).state;
     }
     $('sEdit').innerHTML='';renderAll();
-    if($('sOut').innerHTML&&$('sId').value.trim()===id)showStock();
-  }catch(e){$('eMsg').innerHTML='<div class="msg">Could not save: '+esc(e.message)+'</div>'}
+    if($('sOut').innerHTML){
+      const shown=$('sId').value.trim();
+      if(shown===oldId||shown===id){$('sId').value=id;showStock()}
+    }
+  }catch(e){
+    if(id!==oldId){try{await refresh()}catch(_){}renderAll();
+      $('eMsg').innerHTML='<div class="msg">ID was changed to '+esc(id)+' but the other changes were not saved: '+esc(e.message)+'. Open Edit on '+esc(id)+' again.</div>';}
+    else $('eMsg').innerHTML='<div class="msg">Could not save: '+esc(e.message)+'</div>';
+  }
 }
 function editLog(type,id,date){
   const box=$(type==='purchase'?'pEdit':'saEdit');
