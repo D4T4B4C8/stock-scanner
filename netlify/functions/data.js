@@ -1,7 +1,7 @@
 // Shared backend for the jewellery inventory app (Netlify Blobs).
 // GET  /.netlify/functions/data           -> { items, purchase, sale }
 // GET  /.netlify/functions/data?img=101   -> the uploaded image of item 101
-// POST /.netlify/functions/data           -> { action: 'create' | 'move' | 'set_qty' | 'delete_item' | 'delete_log', ... }
+// POST /.netlify/functions/data           -> { action: 'create' | 'move' | 'set_qty' | 'rename_id' | 'delete_item' | 'delete_log', ... }
 import { getStore } from '@netlify/blobs';
 
 const json = (o, s = 200) =>
@@ -76,6 +76,32 @@ export default async (req) => {
         it.qty = qty;
         await store.setJSON('state', state);
         return json({ ok: true, state, item: it });
+      }
+
+      if (b.action === 'rename_id') {
+        const id = String(b.id || '').trim();
+        const newId = String(b.newId || '').trim();
+        const it = state.items[id];
+        if (!it) return json({ ok: false, error: `ID ${id} not found` }, 404);
+        if (!newId || newId.length > 50) return json({ ok: false, error: 'New ID is required (max 50 characters)' }, 400);
+        if (newId === id) return json({ ok: true, state, item: it });
+        if (state.items[newId]) return json({ ok: false, error: `ID ${newId} already exists` }, 409);
+        // move the uploaded image to the new ID
+        const img = await store.get('img/' + id, { consistency: 'strong' });
+        let link = it.link;
+        if (img) {
+          await store.set('img/' + newId, img);
+          try { await store.delete('img/' + id); } catch (e) {}
+          link = `/.netlify/functions/data?img=${encodeURIComponent(newId)}&v=${Date.now()}`;
+        }
+        delete state.items[id];
+        state.items[newId] = { ...it, id: newId, link };
+        // keep purchase / sale history pointing at the same item
+        for (const t of ['purchase', 'sale']) {
+          state[t] = state[t].map((l) => (l.id === id ? { ...l, id: newId } : l));
+        }
+        await store.setJSON('state', state);
+        return json({ ok: true, state, item: state.items[newId] });
       }
 
       if (b.action === 'delete_item') {
