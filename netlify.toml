@@ -1,3 +1,5 @@
 [build]
-  publish = "."
+  publish = "public"
   functions = "netlify/functions"
+  # To stop Netlify from building (and using credits) on every push, uncomment:
+  # ignore = "exit 0"
