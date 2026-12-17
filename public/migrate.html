@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import old Netlify data</title>
+<style>
+body{margin:0;background:#101010;color:#e8e8e8;font:16px/1.5 system-ui,sans-serif;display:flex;justify-content:center;padding:24px}
+main{max-width:560px;width:100%}
+h1{font-size:22px}input[type=text]{width:100%;padding:12px;border:1px solid #444;background:#1a1a1a;color:#fff;border-radius:6px;box-sizing:border-box}
+button{margin-top:12px;padding:12px 20px;border:0;border-radius:6px;background:#ff3b3b;color:#fff;font-size:16px;cursor:pointer}
+button:disabled{opacity:.5}label{display:block;margin-top:10px;font-size:14px;color:#aaa}
+#log{margin-top:18px;white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace;background:#181818;padding:12px;border-radius:6px;min-height:60px}
+progress{width:100%;margin-top:12px}.ok{color:#5be37a}.bad{color:#ff7070}
+</style></head><body><main>
+<h1>Import old Netlify data</h1>
+<p>Enter the old Netlify site address. Items, purchase/sale history, left-over lists and images will be copied here.</p>
+<input id="from" type="text" placeholder="https://your-old-site.netlify.app">
+<label><input id="force" type="checkbox"> Overwrite if this site already has items</label>
+<button id="go">Start import</button>
+<progress id="bar" value="0" max="1" hidden></progress>
+<div id="log"></div>
+<script>
+const $=i=>document.getElementById(i),log=m=>{$('log').innerHTML+=m+'\n'};
+async function call(body){
+  const r=await fetch('/api/migrate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  return r.json();
+}
+$('go').onclick=async()=>{
+  const from=$('from').value.trim();$('go').disabled=true;$('log').innerHTML='';
+  const s=await call({step:'state',from,force:$('force').checked});
+  if(!s.ok){log('<span class="bad">'+s.error+'</span>');$('go').disabled=false;return}
+  log(`Items: ${s.items}, purchases: ${s.purchase}, sales: ${s.sale}, lists: ${s.lists}`);
+  log(`Images to copy: ${s.ids.length}`);
+  $('bar').hidden=false;$('bar').max=Math.max(1,s.ids.length);
+  let fail=0;
+  for(let i=0;i<s.ids.length;i++){
+    let j;try{j=await call({step:'img',from,id:s.ids[i]})}catch(e){j={ok:false,error:String(e)}}
+    if(!j.ok){fail++;log('<span class="bad">'+s.ids[i]+': '+j.error+'</span>')}
+    $('bar').value=i+1;
+  }
+  if(fail){log(`\nFinished with ${fail} failed image(s). Run again to retry only the missing ones (tick "overwrite" is NOT needed once data is in; just wait if daily KV write limit was hit).`);$('go').disabled=false;return}
+  await call({step:'done',from});
+  log('<span class="ok">Done. Import is now locked. You can delete migrate.html from the repo.</span>');
+};
+</script></main></body></html>
