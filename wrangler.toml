@@ -10,4 +10,4 @@ binding = "ASSETS"
 # then paste its ID below.
 [[kv_namespaces]]
 binding = "STOCK"
-id = "PASTE_KV_NAMESPACE_ID_HERE"
+id = "46d0780eca744c1695128c5812431b71"
