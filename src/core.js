@@ -62,7 +62,7 @@ export async function handleData(req, store) {
         await store.setText('img/' + id, b.image);
         link = imgUrl(id);
       } else if (!link && old) link = old.link;
-      state.items[id] = { id, name: String(b.name), price: String(b.price), link, qty: old ? old.qty : 0 };
+      state.items[id] = { id, name: String(b.name), price: String(b.price), link, qty: old ? old.qty : 1 }; // new items start with qty 1
       await store.setJSON('state', state);
       return json({ ok: true, state, item: state.items[id] });
     }
@@ -124,6 +124,36 @@ export async function handleData(req, store) {
       }
       if (done.length) await store.setJSON('state', state);
       return json({ ok: true, done, missing, state });
+    }
+
+    if (b.action === 'create_many') {
+      // Batch create (used by "Quick bulk create"): images first, then ONE state write for the whole batch.
+      const done = [], exists = [], failed = [];
+      for (const e of Array.isArray(b.items) ? b.items : []) {
+        const eid = String((e && e.id) || '').trim();
+        if (!eid || !e.name || !e.price) { failed.push({ id: eid, error: 'ID, name and price are required' }); continue; }
+        const old = state.items[eid];
+        if (b.onlyNew && old) { exists.push(eid); continue; }
+        let link = old ? old.link : '';
+        if (typeof e.image === 'string' && e.image) { await store.setText('img/' + eid, e.image); link = imgUrl(eid); }
+        state.items[eid] = { id: eid, name: String(e.name), price: String(e.price), link, qty: old ? old.qty : 1 };
+        done.push(eid);
+      }
+      if (done.length) await store.setJSON('state', state);
+      return json({ ok: true, done, exists, failed, state });
+    }
+
+    if (b.action === 'delete_items') {
+      const deleted = [], missing = [];
+      for (const raw of Array.isArray(b.ids) ? b.ids : []) {
+        const eid = String(raw).trim();
+        if (!state.items[eid]) { missing.push(eid); continue; }
+        delete state.items[eid];
+        deleted.push(eid);
+      }
+      if (deleted.length) await store.setJSON('state', state);
+      for (const eid of deleted) { try { await store.del('img/' + eid); } catch (e) {} }
+      return json({ ok: true, deleted, missing, state });
     }
 
     if (b.action === 'delete_item') {
