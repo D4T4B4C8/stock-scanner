@@ -10,6 +10,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
+.dcard{display:flex;gap:12px;align-items:center}.dcard img{height:64px;border-radius:4px}
+button.b.dred{background:linear-gradient(135deg,#ff4d4d,#b80000);border-color:#ff4d4d;color:#fff}
+.dlist{max-height:240px;overflow:auto;font-size:.85rem;margin-top:8px}
 .gmenu{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
 .gvbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;color:var(--mu);font-size:.9rem}
 .gvzoom{display:flex;align-items:center;gap:8px}.gvzoom .b{margin:0;padding:6px 14px;font-size:1.1rem}.gvzoom b{min-width:5.5em;text-align:center;color:var(--fg)}
@@ -263,7 +266,9 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
  <button class="big" onclick="go('create')"><small>// 04 · REGISTRY</small><b>4. Create ID</b><em>Register a new artifact</em></button>
  <button class="big" onclick="go('left')"><small>// 05 · TRACKER</small><b>5. Left Over IDs</b><em>See which IDs are not created yet</em></button>
  <button class="big" onclick="go('gallery')"><small>// 06 · MEDIA</small><b>6. Image Gallery</b><em>View, download &amp; bulk update images</em></button>
- <button class="big" style="grid-column:1/-1" onclick="go('checker')"><small>// 07 · VERIFY</small><b>7. Barcode Checker</b><em>Scan any barcode to check if it exists</em></button>
+ <button class="big" onclick="go('bupd')"><small>// 07 · REPLACE</small><b>7. Bulk Update</b><em>Replace images by ID (101.jpg → ID 101)</em></button>
+ <button class="big" onclick="go('del')"><small>// 08 · REMOVE</small><b>8. Delete</b><em>Single or bulk delete IDs</em></button>
+ <button class="big" style="grid-column:1/-1" onclick="go('checker')"><small>// 09 · VERIFY</small><b>9. Barcode Checker</b><em>Scan any barcode to check if it exists</em></button>
 </div>
 
 <div id="create" class="hide"><button class="back" onclick="go('home')">← Home</button>
@@ -349,7 +354,6 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
    <div class="gmenu">
     <button class="big" onclick="gShow('View')"><small>// A · BROWSE</small><b>View Images</b><em>AD, Polki &amp; Kundan with zoom</em></button>
     <button class="big" onclick="gShow('Dl')"><small>// B · EXPORT</small><b>Download Images</b><em>Get every list as a ZIP</em></button>
-    <button class="big" style="grid-column:1/-1" onclick="gShow('Bulk')"><small>// C · REPLACE</small><b>Bulk Update</b><em>Pick 101.jpg, 182.jpg… and each ID's image is replaced</em></button>
    </div>
   </div>
 
@@ -370,17 +374,49 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
    <div id="gvGrid" class="gvgrid"></div>
   </div>
 
-  <div id="gBulk" class="hide">
-   <button class="back" onclick="gShow('Menu')">← Gallery</button>
-   <div class="editbox"><h3>Bulk update images</h3>
-    <div style="font-size:.88rem;opacity:.88">Name each image with its ID, as a <b>.jpg</b> file (e.g. <b>101.jpg</b> replaces the image of ID 101). Select all the images at once. Only IDs that already exist are replaced — nothing new is created.</div>
-    <input id="buFiles" type="file" accept=".jpg,.jpeg,image/jpeg" multiple style="display:none">
-    <button class="b" onclick="$('buFiles').click()">Choose images</button>
-    <div id="buOut"></div>
-   </div>
-  </div>
-
   <div id="gLb" class="hide"><button class="lbx" onclick="galClose()">✕</button><button class="lbn lbp" onclick="galStep(-1)">‹</button><button class="lbn lbq" onclick="galStep(1)">›</button><img id="gLbImg" alt=""><div id="gLbCap"></div></div>
+ </div></div>
+
+<div id="bupd" class="hide"><button class="back" onclick="go('home')">← Home</button>
+ <div class="panel"><h2>Bulk Update</h2>
+  <div class="editbox"><h3>Replace images by ID</h3>
+   <div style="font-size:.88rem;opacity:.88">Name each image with its ID, as a <b>.jpg</b> file (e.g. <b>101.jpg</b> replaces the image of ID 101). Select all the images at once. Only IDs that already exist are replaced — nothing new is created.</div>
+   <input id="buFiles" type="file" accept=".jpg,.jpeg,image/jpeg" multiple style="display:none">
+   <button class="b" onclick="$('buFiles').click()">Choose images</button>
+   <div id="buOut"></div>
+  </div></div></div>
+
+<div id="del" class="hide"><button class="back" onclick="go('home')">← Home</button>
+ <div class="panel"><h2>Delete</h2>
+
+  <div id="dMenu"><div class="gmenu">
+   <button class="big" onclick="dShow('Single')"><small>// A · ONE</small><b>Single Delete</b><em>Delete one order ID</em></button>
+   <button class="big" onclick="dShow('BulkMenu')"><small>// B · MANY</small><b>Bulk Delete</b><em>Random IDs or a range</em></button>
+  </div></div>
+
+  <div id="dSingle" class="hide"><button class="back" onclick="dShow('Menu')">← Delete</button>
+   <label>Order ID</label><input id="dsId" placeholder="101">
+   <button class="b" onclick="dsFind()">Find</button>
+   <div id="dsOut"></div></div>
+
+  <div id="dBulkMenu" class="hide"><button class="back" onclick="dShow('Menu')">← Delete</button>
+   <div class="gmenu">
+    <button class="big" onclick="dShow('Random')"><small>// 1 · PICK</small><b>Random IDs</b><em>Enter the IDs one by one</em></button>
+    <button class="big" onclick="dShow('Range')"><small>// 2 · SPAN</small><b>Range</b><em>From start ID to end ID</em></button>
+   </div></div>
+
+  <div id="dRandom" class="hide"><button class="back" onclick="dShow('BulkMenu')">← Bulk Delete</button>
+   <div id="drStart"><label>How many IDs do you want to delete?</label><input id="drN" type="number" min="1" max="500" placeholder="5">
+    <button class="b" onclick="drBegin()">Start</button></div>
+   <div id="drAsk" style="display:none"><label id="drLbl"></label><input id="drId" placeholder="101">
+    <button class="b" onclick="drNext()">Next</button></div>
+   <div id="drOut"></div></div>
+
+  <div id="dRange" class="hide"><button class="back" onclick="dShow('BulkMenu')">← Bulk Delete</button>
+   <label>Starting ID</label><input id="dgFrom" type="number" placeholder="800">
+   <label>Ending ID</label><input id="dgTo" type="number" placeholder="1000">
+   <button class="b" onclick="dgPreview()">Preview</button>
+   <div id="dgOut"></div></div>
  </div></div>
 
 <div id="stock" class="hide"><button class="back" onclick="go('home')">← Home</button>
@@ -425,7 +461,7 @@ async function refresh(){
 async function go(p,fromPop){
   if(!fromPop){try{history.pushState({p},'','#'+p)}catch(e){}}
   stopScan();
-  ['home','create','stock','purchase','sale','left','gallery','checker'].forEach(x=>$(x).classList.toggle('hide',x!==p));
+  ['home','create','stock','purchase','sale','left','gallery','checker','bupd','del'].forEach(x=>$(x).classList.toggle('hide',x!==p));
   $('home').style.display=p==='home'?'grid':'none';
   if(p==='home')return;
   await refresh();
@@ -433,6 +469,8 @@ async function go(p,fromPop){
   if(p==='create'){ppApply();bulkInit()}
   if(p==='left'){await leftLoad();leftTab('new')}
   if(p==='gallery')galleryLoad();
+  if(p==='bupd')buReset();
+  if(p==='del')dShow('Menu');
   if(p==='checker'){$('kOut').innerHTML='<div class="msg">Point the camera at a barcode. The camera stays on, so you can keep scanning.</div>';chkLast='';startChecker()}
   if(p==='stock')renderAll();
   if(p==='purchase'||p==='sale'){renderTab(p);camBtnShow(p,true)}
@@ -441,7 +479,7 @@ async function go(p,fromPop){
 try{history.replaceState({p:'home'},'','#home')}catch(e){}
 window.addEventListener('popstate',e=>{
   const p=(e.state&&e.state.p)||(location.hash||'#home').slice(1);
-  go(['home','create','stock','purchase','sale','left','gallery','checker'].includes(p)?p:'home',true);
+  go(['home','create','stock','purchase','sale','left','gallery','checker','bupd','del'].includes(p)?p:'home',true);
 });
 /* remember last image folder (browsers that support the File System Access API) */
 document.addEventListener('click',async e=>{
@@ -566,31 +604,133 @@ function ppOffPick(){
   if(!$('oName').value.trim())return $('oOut').innerHTML='<div class="msg">Enter the NAME first (it is used for all images).</div>';
   $('oOut').innerHTML='';$('oFiles').click();
 }
-$('oFiles').addEventListener('change',async e=>{
-  const files=[...e.target.files];e.target.value='';
+/* Quick bulk create. Guarantee: every selected file ends up either CREATED or in the "NOT created" list with a reason. */
+let OFAIL=[],obBusy=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+$('oFiles').addEventListener('change',e=>{const files=[...e.target.files];e.target.value='';obRun(files)});
+function obRetry(){const f=OFAIL.map(x=>x.file);OFAIL=[];return obRun(f)}
+function obCopy(){const t=(window.__obNames||[]).join('\n');try{navigator.clipboard.writeText(t);alert('Copied '+(window.__obNames||[]).length+' name(s)')}catch(e){prompt('Copy this list:',t)}}
+async function obRefreshSure(){for(let t=0;t<4;t++){if(await refresh())return true;await sleep(700*(t+1))}return false}
+async function obRun(files){
   const name=$('oName').value.trim(),out=$('oOut');
-  if(!files.length)return;
+  if(!files.length||obBusy)return;
   if(!name)return out.innerHTML='<div class="msg">Enter the NAME first.</div>';
-  $('oBtn').disabled=true;await refresh();
-  const done=[],exist=[],bad=[],failed=[],seen=new Set();let n=0;
-  for(const f of files){
-    n++;out.innerHTML='<div class="msg">Creating '+n+' / '+files.length+'…</div>';
-    if(!/^image\//.test(f.type)&&!/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name)){bad.push(f.name);continue}
-    const id=f.name.replace(/\.[^.]+$/,'').trim();
-    if(!id||seen.has(id)){bad.push(f.name);continue}
-    seen.add(id);
-    if(S.items[id]){exist.push(id);continue}
-    const image=await fileToData(f);if(!image){bad.push(f.name);continue}
-    try{S=(await api({action:'create',id,name,price:'1000',link:'',image})).state;done.push(id)}
-    catch(err){failed.push(id)}
+  obBusy=true;$('oBtn').disabled=true;
+  try{
+    const total=files.length;
+    out.innerHTML='<div class="msg">Checking '+total+' file(s)…</div>';
+    await obRefreshSure();
+    const rows=[],notDone=[],seen=new Set();
+    for(const f of files){
+      if(!/^image\//.test(f.type)&&!/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name)){notDone.push({name:f.name,why:'not an image file'});continue}
+      const id=f.name.replace(/\.[^.]+$/,'').trim();
+      if(!id){notDone.push({name:f.name,why:'file name has no ID'});continue}
+      if(seen.has(id)){notDone.push({name:f.name,why:'same ID as another selected file ('+id+')'});continue}
+      seen.add(id);
+      if(S.items[id]){notDone.push({name:f.name,why:'ID '+id+' already exists'});continue}
+      rows.push({file:f,id});
+    }
+    const BATCH=6;
+    for(let i=0;i<rows.length;i+=BATCH){
+      out.innerHTML='<div class="msg">Creating '+Math.min(i+BATCH,rows.length)+' / '+rows.length+'…<br><small>Do not close this page.</small></div>';
+      const items=[];
+      for(const x of rows.slice(i,i+BATCH)){
+        let image=await fileToData(x.file);if(!image)image=await fileToData(x.file);
+        if(image)items.push({id:x.id,name,price:'1000',image});
+      }
+      if(!items.length)continue;
+      for(let t=0;t<4;t++){
+        try{S=(await api({action:'create_many',onlyNew:true,items})).state;break}
+        catch(err){await sleep(600*(t+1))}
+      }
+    }
+    /* final check: ask the server what really exists, so nothing is silently lost */
+    out.innerHTML='<div class="msg">Verifying…</div>';
+    const verified=await obRefreshSure();
+    const created=[];
+    for(const x of rows){
+      const it=S.items[x.id];
+      if(it&&it.link)created.push(x.id);
+      else notDone.push({name:x.file.name,why:verified?'could not be created (image unreadable or save failed)':'could not be verified (no connection) — check Stock page',file:x.file});
+    }
+    OFAIL=notDone.filter(x=>x.file);
+    window.__obNames=notDone.map(x=>x.name);
+    let m='📁 Files selected: <b>'+total+'</b><br>✅ Created: <b>'+created.length+'</b> (name <b>'+esc(name)+'</b>, P-PRICE 1000, qty 1)';
+    if(notDone.length){
+      m+='<br>❌ NOT created: <b>'+notDone.length+'</b>'+
+        '<div class="dlist">'+notDone.map(x=>'• <b>'+esc(x.name)+'</b> — '+esc(x.why)).join('<br>')+'</div>';
+    }else m+='<br>🎉 Every selected image was created.';
+    if(created.length)m+='<details style="margin-top:8px"><summary>Created IDs</summary><div class="dlist">'+created.map(esc).join(', ')+'</div></details>';
+    if(notDone.length)m+='<br><button class="b" onclick="obCopy()">Copy not-created names</button>'+(OFAIL.length?'<button class="b" onclick="obRetry()">Retry '+OFAIL.length+' failed</button>':'');
+    out.innerHTML='<div class="msg">'+m+'</div>';
+  }catch(err){
+    out.innerHTML='<div class="msg">Something went wrong: '+esc(err.message||err)+'<br>Open the Stock page to see what was already created.</div>';
+  }finally{obBusy=false;$('oBtn').disabled=false}
+}
+
+/* ===== DELETE (single / bulk random / bulk range) ===== */
+function dShow(w){
+  ['Menu','Single','BulkMenu','Random','Range'].forEach(x=>$('d'+x).classList.toggle('hide',x!==w));
+  if(w==='Single'){$('dsId').value='';$('dsOut').innerHTML=''}
+  if(w==='Random')drReset();
+  if(w==='Range'){$('dgFrom').value='';$('dgTo').value='';$('dgOut').innerHTML=''}
+}
+async function delIds(ids,out){
+  if(!confirm('Delete '+ids.length+' item(s) permanently? This cannot be undone.'))return;
+  const deleted=[],missing=[];let failed=false;
+  for(let i=0;i<ids.length;i+=100){
+    out.innerHTML='<div class="msg">Deleting '+Math.min(i+100,ids.length)+' / '+ids.length+'…</div>';
+    try{const j=await api({action:'delete_items',ids:ids.slice(i,i+100)});S=j.state;deleted.push(...j.deleted);missing.push(...j.missing)}
+    catch(e){failed=true;out.innerHTML='<div class="msg">Delete stopped: '+esc(e.message||e)+'<br>Deleted so far: '+deleted.length+'</div>';break}
   }
-  $('oBtn').disabled=false;
-  let m='Created <b>'+done.length+'</b> item(s) named <b>'+esc(name)+'</b> (P-PRICE 1000).';
-  if(done.length)m+='<br>IDs: '+done.map(esc).join(', ');
-  if(exist.length)m+='<br>Skipped (ID already exists): '+exist.map(esc).join(', ');
-  if(bad.length)m+='<br>Skipped (bad file / duplicate name): '+bad.map(esc).join(', ');
-  if(failed.length)m+='<br>Could not save: '+failed.map(esc).join(', ')+' — upload these again.';
-  out.innerHTML='<div class="msg">'+m+'</div>';
+  if(!failed)out.innerHTML='<div class="msg">✔ Deleted <b>'+deleted.length+'</b> item(s).'+(missing.length?'<br>Not found: '+missing.map(esc).join(', '):'')+'</div>';
+  await refresh();
+}
+async function dsFind(){
+  const id=$('dsId').value.trim(),out=$('dsOut');
+  if(!id)return out.innerHTML='<div class="msg">Enter the order ID.</div>';
+  await refresh();const it=S.items[id];
+  if(!it)return out.innerHTML='<div class="msg">ID <b>'+esc(id)+'</b> not found.</div>';
+  out.innerHTML='<div class="msg"><div class="dcard">'+(it.link?'<img src="'+esc(it.link)+'" alt="">':'')+'<div><b>'+esc(id)+'</b> · '+esc(it.name)+'<br>Price '+esc(it.price)+' · Qty '+esc(it.qty)+'</div></div></div>'+
+    '<button class="b dred" data-id="'+esc(id)+'" onclick="dsDo(this.dataset.id)">🗑 Delete '+esc(id)+'</button>';
+}
+async function dsDo(id){await delIds([id],$('dsOut'))}
+let DR={n:0,ids:[]},DG=[];
+function drReset(){DR={n:0,ids:[]};$('drStart').style.display='';$('drAsk').style.display='none';$('drN').value='';$('drOut').innerHTML=''}
+async function drBegin(){
+  const n=parseInt($('drN').value,10);
+  if(!(n>=1&&n<=500))return $('drOut').innerHTML='<div class="msg">Enter how many IDs (1 to 500).</div>';
+  await refresh();DR={n,ids:[]};$('drOut').innerHTML='';
+  $('drStart').style.display='none';$('drAsk').style.display='';drPrompt();
+}
+function drPrompt(){$('drLbl').textContent='Enter ID '+(DR.ids.length+1)+' of '+DR.n;$('drId').value='';$('drId').focus()}
+function drNext(){
+  const id=$('drId').value.trim(),out=$('drOut');if(!id)return;
+  if(DR.ids.includes(id))return out.innerHTML='<div class="msg">ID <b>'+esc(id)+'</b> is already in your list. Enter a different one.</div>';
+  if(!S.items[id])return out.innerHTML='<div class="msg">ID <b>'+esc(id)+'</b> not found. Enter it again.</div>';
+  out.innerHTML='';DR.ids.push(id);
+  if(DR.ids.length<DR.n)return drPrompt();
+  $('drAsk').style.display='none';
+  out.innerHTML='<div class="msg">Ready to delete <b>'+DR.ids.length+'</b> ID(s):<div class="dlist">'+DR.ids.map(x=>'<b>'+esc(x)+'</b> · '+esc(S.items[x].name)+' · qty '+esc(S.items[x].qty)).join('<br>')+'</div></div>'+
+    '<button class="b dred" onclick="drDo()">🗑 Delete all '+DR.ids.length+'</button><button class="b" onclick="drReset()">Cancel</button>';
+}
+async function drDo(){const ids=DR.ids.slice();await delIds(ids,$('drOut'))}
+async function dgPreview(){
+  const a=Number($('dgFrom').value),b=Number($('dgTo').value),out=$('dgOut');
+  if($('dgFrom').value===''||$('dgTo').value===''||!Number.isFinite(a)||!Number.isFinite(b))return out.innerHTML='<div class="msg">Enter both the starting and the ending ID.</div>';
+  if(a>b)return out.innerHTML='<div class="msg">Starting ID must be smaller than the ending ID.</div>';
+  await refresh();
+  DG=Object.keys(S.items).filter(k=>/^\d+$/.test(k)&&Number(k)>=a&&Number(k)<=b).sort((x,y)=>Number(x)-Number(y));
+  if(!DG.length)return out.innerHTML='<div class="msg">No items found between <b>'+a+'</b> and <b>'+b+'</b>.</div>';
+  const notMade=(b-a+1)-DG.length;
+  out.innerHTML='<div class="msg"><b>'+DG.length+'</b> item(s) found from <b>'+a+'</b> to <b>'+b+'</b>'+(notMade>0?' ('+notMade+' ID(s) in this range were never created)':'')+
+    '<div class="dlist">'+DG.slice(0,60).map(esc).join(', ')+(DG.length>60?' … +'+(DG.length-60)+' more':'')+'</div></div>'+
+    '<button class="b dred" onclick="dgDo()">🗑 Delete '+DG.length+' item(s)</button>';
+}
+async function dgDo(){const ids=DG.slice();await delIds(ids,$('dgOut'))}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  if(e.target.id==='drId')drNext();else if(e.target.id==='dsId')dsFind();
 });
 
 /* ===== CAMERA CAPTURE ===== */
@@ -810,8 +950,8 @@ function galItems(g){
   return Object.values(S.items).filter(it=>it&&it.link&&nameCat(it)===g.key).sort((x,y)=>(Number(x.id)||0)-(Number(y.id)||0));
 }
 function gShow(w){
-  ['Menu','Dl','View','Bulk'].forEach(x=>$('g'+x).classList.toggle('hide',x!==w));
-  if(w==='Dl')galDlLoad();if(w==='View')galViewLoad();if(w==='Bulk')buReset();
+  ['Menu','Dl','View'].forEach(x=>$('g'+x).classList.toggle('hide',x!==w));
+  if(w==='Dl')galDlLoad();if(w==='View')galViewLoad();
 }
 async function galleryLoad(){gShow('Menu');try{await refresh()}catch(e){}}
 async function galDlLoad(){
