@@ -13,6 +13,11 @@
 .dcard{display:flex;gap:12px;align-items:center}.dcard img{height:64px;border-radius:4px}
 button.b.dred{background:linear-gradient(135deg,#ff4d4d,#b80000);border-color:#ff4d4d;color:#fff}
 .dlist{max-height:240px;overflow:auto;font-size:.85rem;margin-top:8px}
+#mdl{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.84);display:flex;align-items:center;justify-content:center;padding:16px}
+#mdl.hide{display:none}
+.mbox{background:#121212;border:1px solid var(--bd);padding:20px;max-width:380px;width:100%;box-shadow:0 0 30px rgba(255,59,59,.25)}
+.mmsg{margin-bottom:12px;line-height:1.45}.mbtn{display:flex;gap:10px}.mbtn .b{flex:1;margin:10px 0 0}#mdl input{width:100%;box-sizing:border-box}
+.logbar{display:flex;gap:8px;margin:6px 0 10px;flex-wrap:wrap}.logbar select,.logbar input{flex:1;min-width:130px;margin:0}
 .gmenu{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
 .gvbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;color:var(--mu);font-size:.9rem}
 .gvzoom{display:flex;align-items:center;gap:8px}.gvzoom .b{margin:0;padding:6px 14px;font-size:1.1rem}.gvzoom b{min-width:5.5em;text-align:center;color:var(--fg)}
@@ -28,6 +33,8 @@ button.b.dred{background:linear-gradient(135deg,#ff4d4d,#b80000);border-color:#f
 #gLb .lbx{top:14px;right:14px}#gLb .lbn{top:50%;margin-top:-23px}#gLb .lbp{left:10px}#gLb .lbq{right:10px}
 #buOut table{width:100%;font-size:.85rem;margin-top:8px}
 .glist .lcard{cursor:pointer;transition:border-color .2s,background .2s}.glist .lcard:hover{border-color:var(--ac);background:rgba(255,138,61,.08)}
+.rngs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:8px 0 10px}.rngs .b{margin:0;padding:10px 6px;font-size:.82rem;opacity:.6}.rngs .b.on{opacity:1;box-shadow:0 0 0 1px var(--ac)}
+.cardact{display:flex;gap:10px;margin-top:10px}.cardact .b{flex:1;margin:0}
 .ltabs{display:flex;gap:10px;margin-bottom:6px}.ltabs .b{flex:1;opacity:.55}.ltabs .b.on{opacity:1;box-shadow:0 0 0 1px var(--ac)}
 .lcard{border:1px solid var(--bd);padding:12px;margin-top:10px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .lcard .b{padding:8px 12px}
@@ -285,7 +292,7 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
    <button class="b" id="bulkClearBtn" onclick="bulkDiscard()">Discard remaining</button>
    <div id="bulkList"></div></div>
   <label>ID</label><input id="cId" placeholder="101">
-  <label>NAME</label><input id="cName" placeholder="Kundan">
+  <label>NAME</label><select id="cName"><option value="">Choose NAME</option><option value="AD">AD</option><option value="POLKI">POLKI</option><option value="KUNDAN">KUNDAN</option></select>
   <label>P-PRICE</label><input id="cPrice" type="number" placeholder="1000">
   <div id="cBulkHint"></div>
   <button class="b" onclick="createItem()">Submit</button>
@@ -294,7 +301,7 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
    <button class="b" onclick="camOpen()">📷 Camera</button>
    <div class="editbox"><h3>Quick bulk create (P-PRICE off)</h3>
     <div style="font-size:.85rem;opacity:.85">Name every image as <b>ID.jpg</b> (e.g. 101.jpg, 102.jpg, 16.jpg). Enter the name once — every image becomes an item with that name, ID = file name and P-PRICE = 1000. No other typing needed.</div>
-    <label>NAME (same for all images)</label><input id="oName" placeholder="Necklace">
+    <label>NAME (same for all images)</label><select id="oName"><option value="">Choose NAME</option><option value="AD">AD</option><option value="POLKI">POLKI</option><option value="KUNDAN">KUNDAN</option></select>
     <input id="oFiles" type="file" accept="image/*" multiple style="display:none">
     <button class="b" id="oBtn" onclick="ppOffPick()">Bulk upload &amp; create all</button>
     <div id="oOut"></div></div>
@@ -318,7 +325,7 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
  <div class="camPane" id="camForm">
   <img id="camThumb" alt="">
   <label>ORDER ID</label><input id="camId" placeholder="182">
-  <label>NAME</label><input id="camName" placeholder="Necklace">
+  <label>NAME</label><select id="camName"><option value="">Choose NAME</option><option value="AD">AD</option><option value="POLKI">POLKI</option><option value="KUNDAN">KUNDAN</option></select>
   <div id="camPriceBox"><label>P-PRICE</label><input id="camPrice" type="number" placeholder="1000"></div>
   <div id="camAuto" class="msg">P-PRICE is automatic: 1000</div>
   <div id="camErr"></div>
@@ -378,16 +385,48 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
  </div></div>
 
 <div id="bupd" class="hide"><button class="back" onclick="go('home')">← Home</button>
- <div class="panel"><h2>Bulk Update</h2>
-  <div class="editbox"><h3>Replace images by ID</h3>
-   <div style="font-size:.88rem;opacity:.88">Name each image with its ID, as a <b>.jpg</b> file (e.g. <b>101.jpg</b> replaces the image of ID 101). Select all the images at once. Only IDs that already exist are replaced — nothing new is created.</div>
-   <input id="buFiles" type="file" accept=".jpg,.jpeg,image/jpeg" multiple style="display:none">
-   <button class="b" onclick="$('buFiles').click()">Choose images</button>
-   <div id="buOut"></div>
-  </div></div></div>
+ <div class="panel"><h2>Bulk Update <button class="ed" style="float:right" onclick="adminLock()">🔒 Lock</button></h2>
+
+  <div id="buMenu"><div class="gmenu">
+   <button class="big" onclick="buSub('Img')"><small>// A · IMAGES</small><b>Bulk Image Update</b><em>101.jpg replaces the image of ID 101</em></button>
+   <button class="big" onclick="buSub('Det')"><small>// B · DETAILS</small><b>Bulk Details Update</b><em>NAME, P-PRICE or QNTY for many IDs</em></button>
+  </div></div>
+
+  <div id="buImg" class="hide"><button class="back" onclick="buSub('Menu')">← Bulk Update</button>
+   <div class="editbox"><h3>Replace images by ID</h3>
+    <div style="font-size:.88rem;opacity:.88">Name each image with its ID, as a <b>.jpg</b> file (e.g. <b>101.jpg</b> replaces the image of ID 101). Select all the images at once. Only IDs that already exist are replaced — nothing new is created.</div>
+    <input id="buFiles" type="file" accept=".jpg,.jpeg,image/jpeg" multiple style="display:none">
+    <button class="b" onclick="$('buFiles').click()">Choose images</button>
+    <div id="buOut"></div>
+   </div></div>
+
+  <div id="buDet" class="hide"><button class="back" onclick="buSub('Menu')">← Bulk Update</button>
+   <div id="bdField"><div style="margin-bottom:8px">What do you want to update?</div><div class="gmenu">
+     <button class="big" onclick="bdPick('name')"><small>// 1</small><b>NAME</b></button>
+     <button class="big" onclick="bdPick('price')"><small>// 2</small><b>P-PRICE</b></button>
+     <button class="big" style="grid-column:1/-1" onclick="bdPick('qty')"><small>// 3</small><b>QNTY</b></button>
+   </div></div>
+   <div id="bdValue" class="hide"><button class="back" onclick="bdStep('Field')">← Back</button>
+     <div id="bdValBox"></div><button class="b" onclick="bdValueNext()">Next</button></div>
+   <div id="bdMode" class="hide"><button class="back" onclick="bdStep('Value')">← Back</button>
+     <div class="msg" id="bdSum"></div>
+     <div class="gmenu">
+      <button class="big" onclick="bdStep('Range')"><small>// 1 · SPAN</small><b>Range ID</b><em>From start ID to end ID</em></button>
+      <button class="big" onclick="bdStep('Random')"><small>// 2 · PICK</small><b>Random ID</b><em>Enter the IDs one by one</em></button>
+     </div></div>
+   <div id="bdRange" class="hide"><button class="back" onclick="bdStep('Mode')">← Back</button>
+     <label>Starting ID</label><input id="bgFrom" type="number" placeholder="800">
+     <label>Ending ID</label><input id="bgTo" type="number" placeholder="1000">
+     <button class="b" onclick="bdRangePreview()">Preview</button></div>
+   <div id="bdRandom" class="hide"><button class="back" onclick="bdStep('Mode')">← Back</button>
+     <div id="brStart"><label>How many IDs do you want to update?</label><input id="brN" type="number" min="1" max="500" placeholder="5"><button class="b" onclick="bdRandBegin()">Start</button></div>
+     <div id="brAsk" style="display:none"><label id="brLbl"></label><input id="brId" placeholder="101"><button class="b" onclick="bdRandNext()">Next</button></div></div>
+   <div id="bdOut"></div>
+  </div>
+ </div></div>
 
 <div id="del" class="hide"><button class="back" onclick="go('home')">← Home</button>
- <div class="panel"><h2>Delete</h2>
+ <div class="panel"><h2>Delete <button class="ed" style="float:right" onclick="adminLock()">🔒 Lock</button></h2>
 
   <div id="dMenu"><div class="gmenu">
    <button class="big" onclick="dShow('Single')"><small>// A · ONE</small><b>Single Delete</b><em>Delete one order ID</em></button>
@@ -419,8 +458,10 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
    <div id="dgOut"></div></div>
  </div></div>
 
+<div id="mdl" class="hide"></div>
+
 <div id="stock" class="hide"><button class="back" onclick="go('home')">← Home</button>
- <div class="panel"><h2>Stock</h2>
+ <div class="panel"><h2>Stock <button class="ed" style="float:right" onclick="adminLock()">🔒 Lock</button></h2>
   <label>Enter ID</label><input id="sId" placeholder="101">
   <button class="b" onclick="showStock()">Show</button>
   <div id="sOut"></div>
@@ -432,7 +473,7 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
 
 <div id="purchase" class="hide"><button class="back" onclick="stopScan();go('home')">← Home</button>
  <div class="panel"><h2>Purchase (+1)</h2><button class="b" id="camBtn-purchase" onclick="startScan('purchase')">📷 Start Camera</button><div class="scanwin"><div id="reader-purchase"></div></div>
-    <div id="pOut"></div><div id="pEdit"></div><h3>Purchase table</h3><div id="pTab"></div></div></div>
+    <div id="pOut"></div><div id="pEdit"></div><h3>Purchase records</h3><div id="pTab"></div></div></div>
 
 <div id="checker" class="hide"><button class="back" onclick="stopScan();go('home')">← Home</button>
  <div class="panel"><h2>Barcode Checker</h2>
@@ -441,7 +482,7 @@ body.hardshake::after{content:"";position:fixed;inset:0;background:rgba(255,40,4
 
 <div id="sale" class="hide"><button class="back" onclick="stopScan();go('home')">← Home</button>
  <div class="panel"><h2>Sale (−1)</h2><button class="b" id="camBtn-sale" onclick="startScan('sale')">📷 Start Camera</button><div class="scanwin"><div id="reader-sale"></div></div>
-    <div id="saOut"></div><div id="saEdit"></div><h3>Sale table</h3><div id="saTab"></div></div></div>
+    <div id="saOut"></div><div id="saEdit"></div><h3>Sale records</h3><div id="saTab"></div></div></div>
 </div>
 
 <script>
@@ -459,6 +500,7 @@ async function refresh(){
   catch(e){$('net').classList.remove('hide');return false}
 }
 async function go(p,fromPop){
+  if(ADMIN_PAGES.includes(p)&&!ADM&&!(await adminAsk()))return; /* Stock, Bulk Update and Delete are admin only */
   if(!fromPop){try{history.pushState({p},'','#'+p)}catch(e){}}
   stopScan();
   ['home','create','stock','purchase','sale','left','gallery','checker','bupd','del'].forEach(x=>$(x).classList.toggle('hide',x!==p));
@@ -469,11 +511,11 @@ async function go(p,fromPop){
   if(p==='create'){ppApply();bulkInit()}
   if(p==='left'){await leftLoad();leftTab('new')}
   if(p==='gallery')galleryLoad();
-  if(p==='bupd')buReset();
+  if(p==='bupd')buSub('Menu');
   if(p==='del')dShow('Menu');
   if(p==='checker'){$('kOut').innerHTML='<div class="msg">Point the camera at a barcode. The camera stays on, so you can keep scanning.</div>';chkLast='';startChecker()}
   if(p==='stock')renderAll();
-  if(p==='purchase'||p==='sale'){renderTab(p);camBtnShow(p,true)}
+  if(p==='purchase'||p==='sale'){renderTab(p,true);camBtnShow(p,true)}
 }
 /* browser back arrow / swipe-back navigation */
 try{history.replaceState({p:'home'},'','#home')}catch(e){}
@@ -601,7 +643,7 @@ function ppApply(){
 }
 function ppToggle(){PP=!PP;try{localStorage.setItem('ppOn',PP?'1':'0')}catch(e){}ppApply()}
 function ppOffPick(){
-  if(!$('oName').value.trim())return $('oOut').innerHTML='<div class="msg">Enter the NAME first (it is used for all images).</div>';
+  if(!$('oName').value.trim())return $('oOut').innerHTML='<div class="msg">Choose the NAME (AD, POLKI or KUNDAN) first. It is used for all images.</div>';
   $('oOut').innerHTML='';$('oFiles').click();
 }
 /* Quick bulk create. Guarantee: every selected file ends up either CREATED or in the "NOT created" list with a reason. */
@@ -614,7 +656,7 @@ async function obRefreshSure(){for(let t=0;t<4;t++){if(await refresh())return tr
 async function obRun(files){
   const name=$('oName').value.trim(),out=$('oOut');
   if(!files.length||obBusy)return;
-  if(!name)return out.innerHTML='<div class="msg">Enter the NAME first.</div>';
+  if(!name)return out.innerHTML='<div class="msg">Choose the NAME (AD, POLKI or KUNDAN) first.</div>';
   obBusy=true;$('oBtn').disabled=true;
   try{
     const total=files.length;
@@ -732,6 +774,210 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;
   if(e.target.id==='drId')drNext();else if(e.target.id==='dsId')dsFind();
 });
+
+/* ===== YES/NO + PASSWORD DIALOGS ===== */
+const NAME_OPTS=['AD','POLKI','KUNDAN'];
+function nameSel(id,sel){return '<select id="'+id+'"><option value="">Choose NAME</option>'+NAME_OPTS.map(n=>'<option value="'+n+'"'+(n===sel?' selected':'')+'>'+n+'</option>').join('')+'</select>'}
+function canonName(it){
+  const c=nameCat(it);if(c!=='__other')return c.toUpperCase();
+  const k=String(catOf(it.id)||'').trim().toLowerCase();return NAME_OPTS.map(n=>n.toLowerCase()).includes(k)?k.toUpperCase():'';
+}
+function modal(o){
+  return new Promise(res=>{
+    const m=$('mdl');
+    m.innerHTML='<div class="mbox"><div class="mmsg">'+o.msg+'</div>'+(o.pw?'<input id="mdlIn" type="password" autocomplete="off" placeholder="Password">':'')+'<div id="mdlErr"></div><div class="mbtn"><button class="b dred" id="mdlYes">'+o.yes+'</button><button class="b" id="mdlNo">'+o.no+'</button></div></div>';
+    m.classList.remove('hide');
+    const inp=$('mdlIn');
+    const done=(ok,val)=>{m.classList.add('hide');m.innerHTML='';document.removeEventListener('keydown',key,true);res({ok,value:val})};
+    const yes=async()=>{
+      const val=inp?inp.value:'';
+      if(o.check){const e=await o.check(val);if(e){$('mdlErr').innerHTML='<div class="msg">'+esc(e)+'</div>';if(inp){inp.value='';inp.focus()}return}}
+      done(true,val);
+    };
+    function key(e){if(e.key==='Escape'){e.preventDefault();done(false,'')}else if(e.key==='Enter'&&o.pw){e.preventDefault();yes()}}
+    $('mdlYes').onclick=yes;$('mdlNo').onclick=()=>done(false,'');
+    document.addEventListener('keydown',key,true);
+    setTimeout(()=>{const f=$('mdlIn')||$('mdlNo');if(f)f.focus()},30);
+  });
+}
+const askYN=async msg=>(await modal({msg,yes:'Yes',no:'No'})).ok;
+
+/* SHA-512 (WebCrypto, with a plain-JS fallback for pages opened without a secure context) */
+function sha512Fallback(bytes){
+  const M=(1n<<64n)-1n,rotr=(x,n)=>((x>>n)|(x<<(64n-n)))&M;
+  const iroot=(n,k)=>{const K=BigInt(k);let x=1n<<BigInt(Math.ceil(n.toString(2).length/k)+1);for(;;){const y=((K-1n)*x+n/(x**(K-1n)))/K;if(y>=x)return x;x=y}};
+  const pr=[];for(let n=2;pr.length<80;n++){if(pr.every(p=>n%p))pr.push(n)}
+  const Kc=pr.map(p=>iroot(BigInt(p)<<192n,3)&M);
+  const H=pr.slice(0,8).map(p=>iroot(BigInt(p)<<128n,2)&M);
+  const len=bytes.length,padLen=((len+17+127)>>7)<<7,buf=new Uint8Array(padLen);
+  buf.set(bytes);buf[len]=0x80;
+  const bits=BigInt(len)*8n;for(let i=0;i<16;i++)buf[padLen-1-i]=Number((bits>>BigInt(8*i))&0xffn);
+  for(let off=0;off<padLen;off+=128){
+    const W=[];for(let i=0;i<16;i++){let w=0n;for(let j=0;j<8;j++)w=(w<<8n)|BigInt(buf[off+i*8+j]);W.push(w)}
+    for(let i=16;i<80;i++){
+      const s0=rotr(W[i-15],1n)^rotr(W[i-15],8n)^(W[i-15]>>7n),s1=rotr(W[i-2],19n)^rotr(W[i-2],61n)^(W[i-2]>>6n);
+      W.push((W[i-16]+s0+W[i-7]+s1)&M);
+    }
+    let [a,b,c,d,e,f,g,hh]=H;
+    for(let i=0;i<80;i++){
+      const S1=rotr(e,14n)^rotr(e,18n)^rotr(e,41n),ch=(e&f)^((~e&M)&g),t1=(hh+S1+ch+Kc[i]+W[i])&M;
+      const S0=rotr(a,28n)^rotr(a,34n)^rotr(a,39n),mj=(a&b)^(a&c)^(b&c),t2=(S0+mj)&M;
+      hh=g;g=f;f=e;e=(d+t1)&M;d=c;c=b;b=a;a=(t1+t2)&M;
+    }
+    [a,b,c,d,e,f,g,hh].forEach((v,i)=>{H[i]=(H[i]+v)&M});
+  }
+  return H.map(v=>v.toString(16).padStart(16,'0')).join('');
+}
+async function sha512hex(str){
+  const data=new TextEncoder().encode(str);
+  try{if(window.crypto&&crypto.subtle){const b=await crypto.subtle.digest('SHA-512',data);return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}}catch(e){}
+  return sha512Fallback(data);
+}
+/* Stock is admin only. Only the SHA-512 hash of the password is stored here, never the password itself. */
+const ADMIN_PAGES=['stock','bupd','del'];
+const ADMIN_HASH='dda2f9a1d059f744b19181ef98f32909d8cddd769b5f25d8ac26c7d8715c82ddc78171296dd1258598094cce5cd5e744aa7ceff98350b6d121e25d0a4c2720bf';
+let ADM=false,admFails=0,admLockUntil=0;
+try{ADM=sessionStorage.getItem('stkAdm')==='1'}catch(e){}
+async function admCheck(pw){
+  const now=Date.now();
+  if(now<admLockUntil)return 'Too many wrong attempts. Wait '+Math.ceil((admLockUntil-now)/1000)+' seconds.';
+  if((await sha512hex(pw))===ADMIN_HASH){admFails=0;return ''}
+  if(++admFails>=5){admFails=0;admLockUntil=Date.now()+30000;return 'Wrong password. Locked for 30 seconds.'}
+  return 'Wrong password.';
+}
+async function adminAsk(){
+  if(ADM)return true;
+  const r=await modal({msg:'🔒 This section is <b>admin only</b>.<br>Enter the password.',pw:true,yes:'Unlock',no:'Cancel',check:admCheck});
+  if(r.ok){ADM=true;try{sessionStorage.setItem('stkAdm','1')}catch(e){}}
+  return r.ok;
+}
+function adminLock(){ADM=false;try{sessionStorage.removeItem('stkAdm')}catch(e){}go('home')}
+
+/* ===== PURCHASE / SALE RECORDS: unlimited history, sections AD / POLKI / KUNDAN / OTHER ===== */
+const LC={purchase:{},sale:{}};
+const LV={purchase:{month:'',cat:'ad',q:'',shown:300,ent:[],g:{}},sale:{month:'',cat:'ad',q:'',shown:300,ent:[],g:{}}};
+const LCATS=[['ad','AD'],['polki','POLKI'],['kundan','KUNDAN'],['__other','OTHER']];
+const curMonth=()=>new Date(Date.now()+19800000).toISOString().slice(0,7); /* Indian time, same as the server */
+const monthLabel=m=>{const [y,mo]=m.split('-');return new Date(+y,+mo-1,1).toLocaleString('en',{month:'short',year:'numeric'})};
+const logBox=t=>$(t==='purchase'?'pTab':'saTab');
+async function loadLog(type,month,force){
+  if(!force&&LC[type][month])return LC[type][month];
+  const r=await fetch(API+'?log='+type+'&month='+encodeURIComponent(month)+'&t='+Date.now(),{cache:'no-store'});
+  const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'Could not load the records');
+  return LC[type][month]=j.entries;
+}
+async function logEntries(type,fresh){
+  const v=LV[type],cur=curMonth(),months=(S.months&&S.months[type])||[cur];
+  if(!v.month)v.month=cur;
+  if(v.month==='all'){let all=[];for(const m of months)all=all.concat(await loadLog(type,m,!!fresh&&m===cur));return all}
+  return loadLog(type,v.month,!!fresh&&v.month===cur);
+}
+function logPush(type,entry){const c=LC[type][curMonth()];if(c)c.unshift(entry)}
+const rtSeq={purchase:0,sale:0};
+async function renderTab(type,fresh){
+  const v=LV[type],el=logBox(type),seq=++rtSeq[type];
+  if(!el.innerHTML)el.innerHTML='<div class="msg">Loading…</div>';
+  try{v.ent=await logEntries(type,fresh)}catch(e){if(seq===rtSeq[type])el.innerHTML='<div class="msg">'+esc(e.message||e)+'</div>';return}
+  if(seq!==rtSeq[type])return;
+  buildLog(type);
+}
+function logCat(l){return nameCat(S.items[l.id]||{name:l.name})}
+function buildLog(type){
+  const v=LV[type],el=logBox(type),cur=curMonth(),months=(S.months&&S.months[type])||[cur];
+  const g={ad:[],polki:[],kundan:[],__other:[]};for(const l of v.ent)g[logCat(l)].push(l);v.g=g;
+  el.innerHTML=
+   '<div class="logbar"><select onchange="lvMonth(\''+type+'\',this.value)"><option value="all"'+(v.month==='all'?' selected':'')+'>All time</option>'+
+   months.map(m=>'<option value="'+m+'"'+(m===v.month?' selected':'')+'>'+monthLabel(m)+(m===cur?' (this month)':'')+'</option>').join('')+'</select>'+
+   '<input placeholder="Search order ID" value="'+esc(v.q)+'" oninput="lvSearch(\''+type+'\',this.value)"></div>'+
+   '<div class="ltabs">'+LCATS.map(([k,n])=>'<button class="b'+(k===v.cat?' on':'')+'" onclick="lvCat(\''+type+'\',\''+k+'\')">'+n+' ('+g[k].length+')</button>').join('')+'</div>'+
+   '<div id="lt_'+type+'"></div>';
+  drawLogTable(type);
+}
+function drawLogTable(type){
+  const v=LV[type],box=$('lt_'+type);if(!box)return;
+  const list=v.g[v.cat]||[],total=list.length,q=v.q.trim().toLowerCase(),lab=LCATS.find(c=>c[0]===v.cat)[1];
+  if(!total){box.innerHTML='<div class="msg">No '+lab+' entries '+(v.month==='all'?'yet':'in this month')+'.</div>';return}
+  const rows=[];for(let i=0;i<total;i++){const l=list[i];if(q&&!String(l.id).toLowerCase().includes(q))continue;rows.push([total-i,l])}
+  const net=list.reduce((a,l)=>a+l.qty,0);
+  box.innerHTML='<div class="msg" style="margin-top:8px">'+lab+': <b>'+total+'</b> entries · total qty <b>'+(net>0?'+':'')+net+'</b>'+(q?' · '+rows.length+' match(es)':'')+'</div>'+
+   '<table><tr><th>S.No</th><th>Date</th><th>Order ID</th><th>Qty</th></tr>'+
+   rows.slice(0,v.shown).map(([n,l])=>'<tr class="logrow" data-id="'+esc(l.id)+'" onclick="showLogCard(\''+type+'\',this)"><td>'+n+'</td><td>'+esc(new Date(l.date).toLocaleString())+'</td><td>'+esc(l.id)+'</td><td>'+(l.qty>0?'+':'')+l.qty+'</td></tr>').join('')+'</table>'+
+   (rows.length>v.shown?'<button class="b" onclick="lvMore(\''+type+'\')">Show more ('+(rows.length-v.shown)+' left)</button>':'');
+}
+function lvCat(type,k){LV[type].cat=k;LV[type].shown=300;buildLog(type)}
+function lvSearch(type,val){LV[type].q=val;LV[type].shown=300;drawLogTable(type)}
+function lvMore(type){LV[type].shown+=300;drawLogTable(type)}
+async function lvMonth(type,m){LV[type].month=m;LV[type].shown=300;await renderTab(type,false)}
+
+/* ===== BULK DETAILS UPDATE (NAME / P-PRICE / QNTY) ===== */
+function buSub(w){
+  ['Menu','Img','Det'].forEach(x=>$('bu'+x).classList.toggle('hide',x!==w));
+  if(w==='Img')buReset();if(w==='Det')bdStep('Field');
+}
+const BD={field:'',value:''},BDR={n:0,ids:[]},BD_LABEL={name:'NAME',price:'P-PRICE',qty:'QNTY'};let BDL=[];
+function bdStep(w){
+  ['Field','Value','Mode','Range','Random'].forEach(x=>$('bd'+x).classList.toggle('hide',x!==w));
+  $('bdOut').innerHTML='';
+  if(w==='Mode')$('bdSum').innerHTML='Change <b>'+BD_LABEL[BD.field]+'</b> to <b>'+esc(BD.value)+'</b> for…';
+  if(w==='Range'){$('bgFrom').value='';$('bgTo').value=''}
+  if(w==='Random'){BDR.n=0;BDR.ids=[];$('brStart').style.display='';$('brAsk').style.display='none';$('brN').value=''}
+}
+function bdPick(f){
+  BD.field=f;BD.value='';const box=$('bdValBox');
+  if(f==='name')box.innerHTML='<label>Enter the correct NAME</label>'+nameSel('bdVal','');
+  else if(f==='price')box.innerHTML='<label>Enter the correct P-PRICE</label><input id="bdVal" type="number" min="0" placeholder="1000">';
+  else box.innerHTML='<label>Enter the correct QNTY</label><input id="bdVal" type="number" min="0" step="1" inputmode="numeric" placeholder="1">';
+  bdStep('Value');
+}
+function bdValueNext(){
+  const v=$('bdVal').value.trim(),out=$('bdOut');
+  if(BD.field==='name'){const c=v.toUpperCase();if(!NAME_OPTS.includes(c))return out.innerHTML='<div class="msg">Name must be AD, POLKI or KUNDAN.</div>';BD.value=c}
+  else if(BD.field==='price'){if(v===''||!(Number(v)>=0))return out.innerHTML='<div class="msg">Enter a valid price (0 or more).</div>';BD.value=v}
+  else{const n=Number(v);if(v===''||!Number.isInteger(n)||n<0)return out.innerHTML='<div class="msg">Quantity must be a whole number (0 or more).</div>';BD.value=String(n)}
+  bdStep('Mode');
+}
+async function bdApply(ids){
+  const out=$('bdOut');
+  if(!(await askYN('Change <b>'+BD_LABEL[BD.field]+'</b> to <b>'+esc(BD.value)+'</b> for <b>'+ids.length+'</b> item(s)?')))return;
+  const updated=[],missing=[];let stop='';
+  for(let i=0;i<ids.length;i+=200){
+    out.innerHTML='<div class="msg">Updating '+Math.min(i+200,ids.length)+' / '+ids.length+'…</div>';
+    try{const j=await api({action:'update_items',ids:ids.slice(i,i+200),field:BD.field,value:BD.value});S=j.state;updated.push(...j.updated);missing.push(...j.missing)}
+    catch(e){stop=e.message||String(e);break}
+  }
+  out.innerHTML='<div class="msg">'+(stop?'⚠ Stopped: '+esc(stop)+'<br>':'')+'✔ Updated <b>'+updated.length+'</b> of '+ids.length+' item(s): '+BD_LABEL[BD.field]+' = <b>'+esc(BD.value)+'</b>'+(missing.length?'<br>Not found: '+missing.map(esc).join(', '):'')+'</div>';
+  try{await refresh()}catch(e){}
+}
+async function bdRangePreview(){
+  const a=Number($('bgFrom').value),b=Number($('bgTo').value),out=$('bdOut');
+  if($('bgFrom').value===''||$('bgTo').value===''||!Number.isFinite(a)||!Number.isFinite(b))return out.innerHTML='<div class="msg">Enter both the starting and the ending ID.</div>';
+  if(a>b)return out.innerHTML='<div class="msg">Starting ID must be smaller than the ending ID.</div>';
+  await refresh();
+  BDL=Object.keys(S.items).filter(k=>/^\d+$/.test(k)&&Number(k)>=a&&Number(k)<=b).sort((x,y)=>Number(x)-Number(y));
+  if(!BDL.length)return out.innerHTML='<div class="msg">No items found between <b>'+a+'</b> and <b>'+b+'</b>.</div>';
+  const notMade=(b-a+1)-BDL.length;
+  out.innerHTML='<div class="msg"><b>'+BDL.length+'</b> item(s) found from <b>'+a+'</b> to <b>'+b+'</b>'+(notMade>0?' ('+notMade+' ID(s) in this range were never created)':'')+
+   '<div class="dlist">'+BDL.slice(0,60).map(esc).join(', ')+(BDL.length>60?' … +'+(BDL.length-60)+' more':'')+'</div></div>'+
+   '<button class="b dred" onclick="bdApply(BDL.slice())">Update '+BDL.length+' item(s)</button>';
+}
+async function bdRandBegin(){
+  const n=parseInt($('brN').value,10),out=$('bdOut');
+  if(!(n>=1&&n<=500))return out.innerHTML='<div class="msg">Enter how many IDs (1 to 500).</div>';
+  await refresh();BDR.n=n;BDR.ids=[];out.innerHTML='';
+  $('brStart').style.display='none';$('brAsk').style.display='';bdRandPrompt();
+}
+function bdRandPrompt(){$('brLbl').textContent='Enter ID '+(BDR.ids.length+1)+' of '+BDR.n;$('brId').value='';$('brId').focus()}
+function bdRandNext(){
+  const id=$('brId').value.trim(),out=$('bdOut');if(!id)return;
+  if(BDR.ids.includes(id))return out.innerHTML='<div class="msg">ID <b>'+esc(id)+'</b> is already in your list. Enter a different one.</div>';
+  if(!S.items[id])return out.innerHTML='<div class="msg">ID <b>'+esc(id)+'</b> not found. Enter it again.</div>';
+  out.innerHTML='';BDR.ids.push(id);
+  if(BDR.ids.length<BDR.n)return bdRandPrompt();
+  $('brAsk').style.display='none';
+  out.innerHTML='<div class="msg">Ready to update <b>'+BDR.ids.length+'</b> ID(s):<div class="dlist">'+BDR.ids.map(x=>'<b>'+esc(x)+'</b> · '+esc(S.items[x].name)+' · price '+esc(S.items[x].price)+' · qty '+esc(S.items[x].qty)).join('<br>')+'</div></div>'+
+   '<button class="b dred" onclick="bdApply(BDR.ids.slice())">Update '+BDR.ids.length+' item(s)</button><button class="b" onclick="bdStep(\'Random\')">Cancel</button>';
+}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='brId')bdRandNext()});
 
 /* ===== CAMERA CAPTURE ===== */
 let camStream=null,camFacing='environment',camShotData='',camLastName='',camSavedIds=[];
@@ -907,7 +1153,7 @@ async function fixTitles(){
     const missing=std.filter(([n,a,b])=>!LL.some(l=>String(l.name).trim().toLowerCase()===n&&l.start===a&&l.end===b))
       .map(([name,start,end],i)=>({id:Date.now()+i,name,start,end}));
     LL=keep.concat(missing);
-    const changes=Object.values(S.items).map(it=>({it,nn:fullName(it.id,it.name)})).filter(x=>x.nn!==String(x.it.name).trim());
+    const changes=Object.values(S.items).map(it=>({it,nn:canonName(it)})).filter(x=>x.nn&&x.nn!==String(x.it.name).trim());
     if(!changes.length&&!missing.length){LL=keep;return out.innerHTML='<div class="msg">Nothing to change - all titles already have their list name.</div>'}
     const ex=changes.slice(0,3).map(x=>x.it.id+': '+x.it.name+' -> '+x.nn).join('\n');
     if(!confirm((missing.length?'Add '+missing.length+' missing list(s): '+missing.map(m=>m.name+' '+m.start+'-'+m.end).join(', ')+'\n':'')+
@@ -1094,18 +1340,46 @@ async function showStock(){
   $('sOut').innerHTML=stockCardHTML(it);drawBars($('sOut'));
 }
 function stockCardHTML(it){
-  return cardHTML(it)+`<div style="margin-top:10px"><button class="b" data-id="${esc(it.id)}" onclick="editItem(this.dataset.id)">✏ Edit this item</button></div>`;
+  return cardHTML(it)+`<div class="cardact"><button class="b" data-id="${esc(it.id)}" onclick="editItem(this.dataset.id)">✏ Edit this item</button><button class="b dred" data-id="${esc(it.id)}" onclick="delItem(this.dataset.id)">🗑 Delete</button></div>`;
 }
 let stockCat='';
 function inGroup(g,id){
   const t=String(id).trim();if(!/^\d+$/.test(t))return false;
   const n=Number(t);return g.ranges.some(r=>n>=r[0]&&n<=r[1]);
 }
-function stockTable(items,none){
+function stockTable(items,none,off=0){
   return items.length?'<table><tr><th>S.No</th><th>ID</th><th>Name</th><th>Price</th><th>Qty</th><th></th></tr>'+
-   items.map((i,n)=>`<tr class="logrow" data-id="${esc(i.id)}" onclick="showStockCard(this)"><td>${n+1}</td><td>${esc(i.id)}</td><td>${esc(i.name)}</td><td>${esc(i.price)}</td><td>${i.qty}</td><td><button class="ed" data-id="${esc(i.id)}" onclick="event.stopPropagation();editItem(this.dataset.id)">✏ Edit</button><button class="del" data-id="${esc(i.id)}" onclick="event.stopPropagation();delItem(this.dataset.id)">🗑 Delete</button></td></tr>`).join('')+'</table>':'<div class="msg">'+none+'</div>';
+   items.map((i,n)=>`<tr class="logrow" data-id="${esc(i.id)}" onclick="showStockCard(this)"><td>${n+1+off}</td><td>${esc(i.id)}</td><td>${esc(i.name)}</td><td>${esc(i.price)}</td><td>${i.qty}</td><td><button class="ed" data-id="${esc(i.id)}" onclick="event.stopPropagation();editItem(this.dataset.id)">✏ Edit</button><button class="del" data-id="${esc(i.id)}" onclick="event.stopPropagation();delItem(this.dataset.id)">🗑 Delete</button></td></tr>`).join('')+'</table>':'<div class="msg">'+none+'</div>';
 }
-function stockPick(k){stockCat=k;renderAll()}
+let stockRng='';
+function stockPick(k){stockCat=k;stockRng='';renderAll()}
+function stockRange(k){stockRng=k;renderAll()}
+/* split one category into blocks of 100 IDs, counted from the start of the Left Over list the ID belongs to
+   (AD 101-499 -> 101-200, 201-300 ...; POLKI 500-799 -> 500-599, 600-699 ...) */
+function stockBuckets(items){
+  const isNum=i=>/^\d+$/.test(String(i.id).trim());
+  const num=items.filter(isNum),oth=items.filter(i=>!isNum(i));
+  const rg=(LL&&LL.length?LL:DEFAULT_LISTS.map(d=>({start:d[1],end:d[2]}))).map(l=>[Number(l.start),Number(l.end)]).filter(r=>Number.isFinite(r[0])&&Number.isFinite(r[1]));
+  const map=new Map();
+  for(const it of num){
+    const n=Number(String(it.id).trim()),r=rg.find(x=>n>=x[0]&&n<=x[1]);
+    const s=r?r[0]+Math.floor((n-r[0])/100)*100:Math.floor((n-1)/100)*100+1; /* IDs outside every list: 1-100, 101-200 ... */
+    const e=r?Math.min(s+99,r[1]):s+99;
+    if(!map.has(s))map.set(s,{key:'b'+s,label:s===e?String(s):s+'–'+e,items:[]});
+    map.get(s).items.push(it);
+  }
+  const out=[...map.entries()].sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
+  if(oth.length)out.push({key:'other_ids',label:'Other IDs',items:oth});
+  return out;
+}
+function stockBlocks(cur){
+  if(!cur.items.length)return stockTable([], 'No items in '+cur.label+' yet.');
+  const bk=stockBuckets(cur.items);
+  if(!bk.some(b=>b.key===stockRng))stockRng=bk.length===1?bk[0].key:'';
+  const sel=bk.find(b=>b.key===stockRng);
+  const chips=bk.length>1?'<div class="rngs">'+bk.map(b=>`<button class="b${b.key===stockRng?' on':''}" data-r="${esc(b.key)}" onclick="stockRange(this.dataset.r)">${esc(b.label)} (${b.items.length})</button>`).join('')+'</div>':'';
+  return chips+(sel?stockTable(sel.items,'',cur.items.indexOf(sel.items[0])):'<div class="msg">Tap a range to open its list.</div>');
+}
 function renderAll(){
   const f=$('qFilter').value,q=i=>Number(i.qty)||0,box=$('sAll');
   const all=Object.values(S.items).sort((x,y)=>(Number(x.id)||0)-(Number(y.id)||0));
@@ -1125,7 +1399,7 @@ function renderAll(){
   if(!cats.some(c=>c.key===stockCat))stockCat='';
   const cur=cats.find(c=>c.key===stockCat);
   box.innerHTML='<div class="ltabs">'+cats.map(c=>`<button class="b${c.key===stockCat?' on':''}" data-k="${esc(c.key)}" onclick="stockPick(this.dataset.k)">${esc(c.label)} (${c.items.length})</button>`).join('')+'</div>'+
-    (cur?stockTable(cur.items,'No items in '+cur.label+' yet.'):'<div class="msg">Tap '+cats.map(c=>esc(c.label)).join(', ')+' to see its items.</div>');
+    (cur?stockBlocks(cur):'<div class="msg">Tap '+cats.map(c=>esc(c.label)).join(', ')+' to see its items.</div>');
 }
 let busy=false,scanLock=false,holdCode='',holdT=0;const seen={},COOL=5000;
 async function move(type,raw){
@@ -1135,14 +1409,9 @@ async function move(type,raw){
     const j=await api({action:'move',type,id});S=j.state;
     $(out).innerHTML=cardHTML(j.item);
     try{drawBars($(out))}catch(e){}
-    try{renderTab(type)}catch(e){}
+    try{if(j.entry)logPush(type,j.entry);renderTab(type)}catch(e){}
     return true;
   }catch(e){$(out).innerHTML=`<div class="msg">${esc(e.message)}</div>`;return false}
-}
-function renderTab(type){
-  const log=S[type]||[],el=$(type==='purchase'?'pTab':'saTab');
-  el.innerHTML=log.length?'<table><tr><th>S.No</th><th>Date</th><th>ID</th><th>Name</th><th>Price</th><th>Qty</th><th></th></tr>'+
-   log.slice(0,50).map((l,n)=>`<tr class="logrow" data-id="${esc(l.id)}" onclick="showLogCard('${type}',this)"><td>${n+1}</td><td>${esc(new Date(l.date).toLocaleString())}</td><td>${esc(l.id)}</td><td>${esc(fullName(l.id,l.name))}</td><td>${esc(l.price)}</td><td>${l.qty>0?'+1':'-1'}</td><td><button class="ed" data-id="${esc(l.id)}" data-date="${esc(l.date)}" onclick="event.stopPropagation();editLog('${type}',this.dataset.id,this.dataset.date)">✏ Edit</button><button class="del" data-id="${esc(l.id)}" data-date="${esc(l.date)}" onclick="event.stopPropagation();delLog('${type}',this.dataset.id,this.dataset.date)">🗑 Delete</button></td></tr>`).join('')+'</table>':'No records yet.';
 }
 function showStockCard(row){
   const id=row.dataset.id,out=$('sOut'),it=S.items[id];
@@ -1163,7 +1432,7 @@ function editItem(id){
   const it=S.items[id];if(!it)return;
   $('sEdit').innerHTML=`<div class="editbox"><h3>Edit item ${esc(id)}</h3>
    <label>ORDER ID</label><input id="eId" value="${esc(id)}">
-   <label>NAME</label><input id="eName" value="${esc(it.name)}">
+   <label>NAME</label>${nameSel('eName',nameCat(it)==='__other'?'':nameCat(it).toUpperCase())}
    <label>P-PRICE</label><input id="ePrice" type="number" value="${esc(it.price)}">
    <label>NEW IMAGE (optional)</label><input id="eFile" type="file" accept="image/*">
    <label>QNTY</label><input id="eQty" type="number" inputmode="numeric" min="0" step="1" value="${esc(it.qty)}">
@@ -1175,7 +1444,7 @@ async function saveItem(oldId){
   const it=S.items[oldId],name=$('eName').value.trim(),price=$('ePrice').value.trim();
   const newId=$('eId').value.trim();
   if(!newId)return $('eMsg').innerHTML='<div class="msg">Order ID is required.</div>';
-  if(!name||!price)return $('eMsg').innerHTML='<div class="msg">Name and Price are required.</div>';
+  if(!name||!price)return $('eMsg').innerHTML='<div class="msg">Choose the NAME (AD, POLKI or KUNDAN) and enter the Price.</div>';
   if(newId!==oldId&&S.items[newId])return $('eMsg').innerHTML='<div class="msg">ID '+esc(newId)+' already exists. Choose another ID.</div>';
   const qRaw=$('eQty').value.trim(),qty=Number(qRaw);
   if(qRaw===''||!Number.isInteger(qty)||qty<0)return $('eMsg').innerHTML='<div class="msg">Quantity must be a whole number (0 or more).</div>';
@@ -1226,7 +1495,7 @@ async function saveLog(type,id,date){
   }catch(e){$('eLogMsg').innerHTML='<div class="msg">Could not save: '+esc(e.message)+'</div>';await refresh();renderTab(type)}
 }
 async function delItem(id){
-  if(!confirm('Delete item '+id+' permanently?'))return;
+  if(!(await askYN('Delete item <b>'+esc(id)+'</b> permanently?')))return;
   try{S=(await api({action:'delete_item',id})).state;renderAll();$('sOut').innerHTML=''}catch(e){alert(e.message)}
 }
 async function delLog(type,id,date){
