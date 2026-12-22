@@ -33,6 +33,8 @@ button.b.dred{background:linear-gradient(135deg,#ff4d4d,#b80000);border-color:#f
 #gLb .lbx{top:14px;right:14px}#gLb .lbn{top:50%;margin-top:-23px}#gLb .lbp{left:10px}#gLb .lbq{right:10px}
 #buOut table{width:100%;font-size:.85rem;margin-top:8px}
 .glist .lcard{cursor:pointer;transition:border-color .2s,background .2s}.glist .lcard:hover{border-color:var(--ac);background:rgba(255,138,61,.08)}
+.rngs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:8px 0 10px}.rngs .b{margin:0;padding:10px 6px;font-size:.82rem;opacity:.6}.rngs .b.on{opacity:1;box-shadow:0 0 0 1px var(--ac)}
+.cardact{display:flex;gap:10px;margin-top:10px}.cardact .b{flex:1;margin:0}
 .ltabs{display:flex;gap:10px;margin-bottom:6px}.ltabs .b{flex:1;opacity:.55}.ltabs .b.on{opacity:1;box-shadow:0 0 0 1px var(--ac)}
 .lcard{border:1px solid var(--bd);padding:12px;margin-top:10px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .lcard .b{padding:8px 12px}
@@ -1338,18 +1340,46 @@ async function showStock(){
   $('sOut').innerHTML=stockCardHTML(it);drawBars($('sOut'));
 }
 function stockCardHTML(it){
-  return cardHTML(it)+`<div style="margin-top:10px"><button class="b" data-id="${esc(it.id)}" onclick="editItem(this.dataset.id)">✏ Edit this item</button></div>`;
+  return cardHTML(it)+`<div class="cardact"><button class="b" data-id="${esc(it.id)}" onclick="editItem(this.dataset.id)">✏ Edit this item</button><button class="b dred" data-id="${esc(it.id)}" onclick="delItem(this.dataset.id)">🗑 Delete</button></div>`;
 }
 let stockCat='';
 function inGroup(g,id){
   const t=String(id).trim();if(!/^\d+$/.test(t))return false;
   const n=Number(t);return g.ranges.some(r=>n>=r[0]&&n<=r[1]);
 }
-function stockTable(items,none){
+function stockTable(items,none,off=0){
   return items.length?'<table><tr><th>S.No</th><th>ID</th><th>Name</th><th>Price</th><th>Qty</th><th></th></tr>'+
-   items.map((i,n)=>`<tr class="logrow" data-id="${esc(i.id)}" onclick="showStockCard(this)"><td>${n+1}</td><td>${esc(i.id)}</td><td>${esc(i.name)}</td><td>${esc(i.price)}</td><td>${i.qty}</td><td><button class="ed" data-id="${esc(i.id)}" onclick="event.stopPropagation();editItem(this.dataset.id)">✏ Edit</button><button class="del" data-id="${esc(i.id)}" onclick="event.stopPropagation();delItem(this.dataset.id)">🗑 Delete</button></td></tr>`).join('')+'</table>':'<div class="msg">'+none+'</div>';
+   items.map((i,n)=>`<tr class="logrow" data-id="${esc(i.id)}" onclick="showStockCard(this)"><td>${n+1+off}</td><td>${esc(i.id)}</td><td>${esc(i.name)}</td><td>${esc(i.price)}</td><td>${i.qty}</td><td><button class="ed" data-id="${esc(i.id)}" onclick="event.stopPropagation();editItem(this.dataset.id)">✏ Edit</button><button class="del" data-id="${esc(i.id)}" onclick="event.stopPropagation();delItem(this.dataset.id)">🗑 Delete</button></td></tr>`).join('')+'</table>':'<div class="msg">'+none+'</div>';
 }
-function stockPick(k){stockCat=k;renderAll()}
+let stockRng='';
+function stockPick(k){stockCat=k;stockRng='';renderAll()}
+function stockRange(k){stockRng=k;renderAll()}
+/* split one category into blocks of 100 IDs, counted from the start of the Left Over list the ID belongs to
+   (AD 101-499 -> 101-200, 201-300 ...; POLKI 500-799 -> 500-599, 600-699 ...) */
+function stockBuckets(items){
+  const isNum=i=>/^\d+$/.test(String(i.id).trim());
+  const num=items.filter(isNum),oth=items.filter(i=>!isNum(i));
+  const rg=(LL&&LL.length?LL:DEFAULT_LISTS.map(d=>({start:d[1],end:d[2]}))).map(l=>[Number(l.start),Number(l.end)]).filter(r=>Number.isFinite(r[0])&&Number.isFinite(r[1]));
+  const map=new Map();
+  for(const it of num){
+    const n=Number(String(it.id).trim()),r=rg.find(x=>n>=x[0]&&n<=x[1]);
+    const s=r?r[0]+Math.floor((n-r[0])/100)*100:Math.floor((n-1)/100)*100+1; /* IDs outside every list: 1-100, 101-200 ... */
+    const e=r?Math.min(s+99,r[1]):s+99;
+    if(!map.has(s))map.set(s,{key:'b'+s,label:s===e?String(s):s+'–'+e,items:[]});
+    map.get(s).items.push(it);
+  }
+  const out=[...map.entries()].sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
+  if(oth.length)out.push({key:'other_ids',label:'Other IDs',items:oth});
+  return out;
+}
+function stockBlocks(cur){
+  if(!cur.items.length)return stockTable([], 'No items in '+cur.label+' yet.');
+  const bk=stockBuckets(cur.items);
+  if(!bk.some(b=>b.key===stockRng))stockRng=bk.length===1?bk[0].key:'';
+  const sel=bk.find(b=>b.key===stockRng);
+  const chips=bk.length>1?'<div class="rngs">'+bk.map(b=>`<button class="b${b.key===stockRng?' on':''}" data-r="${esc(b.key)}" onclick="stockRange(this.dataset.r)">${esc(b.label)} (${b.items.length})</button>`).join('')+'</div>':'';
+  return chips+(sel?stockTable(sel.items,'',cur.items.indexOf(sel.items[0])):'<div class="msg">Tap a range to open its list.</div>');
+}
 function renderAll(){
   const f=$('qFilter').value,q=i=>Number(i.qty)||0,box=$('sAll');
   const all=Object.values(S.items).sort((x,y)=>(Number(x.id)||0)-(Number(y.id)||0));
@@ -1369,7 +1399,7 @@ function renderAll(){
   if(!cats.some(c=>c.key===stockCat))stockCat='';
   const cur=cats.find(c=>c.key===stockCat);
   box.innerHTML='<div class="ltabs">'+cats.map(c=>`<button class="b${c.key===stockCat?' on':''}" data-k="${esc(c.key)}" onclick="stockPick(this.dataset.k)">${esc(c.label)} (${c.items.length})</button>`).join('')+'</div>'+
-    (cur?stockTable(cur.items,'No items in '+cur.label+' yet.'):'<div class="msg">Tap '+cats.map(c=>esc(c.label)).join(', ')+' to see its items.</div>');
+    (cur?stockBlocks(cur):'<div class="msg">Tap '+cats.map(c=>esc(c.label)).join(', ')+' to see its items.</div>');
 }
 let busy=false,scanLock=false,holdCode='',holdT=0;const seen={},COOL=5000;
 async function move(type,raw){
